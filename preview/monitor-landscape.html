@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cam Tether - 撮影画面（横画面）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: #F4F6F9; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; -webkit-font-smoothing: antialiased; }
+  .screen { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #000; }
+  .photo { position: absolute; inset: 0; background: linear-gradient(170deg, #131c26 0%, #27394b 30%, #73899c 52%, #d8b18c 66%, #8a6750 73%, #231b16 82%, #120e0c 100%); }
+  .sun { position: absolute; left: 48%; top: 34%; width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle, #fff0d8, #f0c48d); opacity: .92; }
+  .m1 { position: absolute; left: 0; right: 0; bottom: 0; height: 62%; background: #1a2a36; clip-path: polygon(0 58%, 12% 40%, 24% 62%, 40% 28%, 56% 58%, 72% 38%, 88% 62%, 100% 46%, 100% 100%, 0 100%); opacity: .95; }
+  .m2 { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; background: #0c1218; clip-path: polygon(0 48%, 18% 66%, 36% 36%, 58% 64%, 80% 42%, 100% 60%, 100% 100%, 0 100%); }
+  .top { position: absolute; top: 0; left: 0; right: 0; padding: 14px 20px 30px; background: linear-gradient(180deg, rgba(0,0,0,.85), rgba(0,0,0,.35) 55%, rgba(0,0,0,0)); }
+  .row { display: flex; align-items: center; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #3DDC84; flex: none; }
+  .name { margin-left: 9px; line-height: 1.15; flex: none; }
+  .name b { font-size: 15px; font-weight: 600; display: block; }
+  .name span { font-size: 11px; color: #9AA3AF; font-weight: 500; }
+  .center { flex: 1; display: flex; justify-content: center; padding: 0 14px; min-width: 0; }
+  .summary { padding: 7px 14px; border-radius: 50px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.16); font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .sep { color: rgba(255,255,255,.4); }
+  .pill { display: flex; align-items: center; gap: 5px; padding: 7px 10px; border-radius: 50px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.16); font-size: 12px; font-weight: 600; flex: none; }
+  .circle { width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; margin-left: 8px; flex: none; }
+  .savedRow { display: flex; justify-content: center; margin-top: 10px; }
+  .saved { display: flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 50px; background: rgba(22,26,33,.85); border: 1px solid rgba(255,255,255,.08); font-size: 11px; font-weight: 500; }
+  .dock { position: absolute; right: 20px; bottom: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .zoom { display: flex; flex-direction: column; align-items: center; padding: 4px 0; border-radius: 50px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.16); }
+  .zoom span { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; }
+  .zoom .minus { color: rgba(255,255,255,.3); }
+  .zoom .plus { font-size: 20px; }
+  .zoom .minus { font-size: 20px; }
+  .zoom .pct { font-size: 13px; font-weight: 600; color: rgba(255,255,255,.72); }
+  .detail { display: flex; align-items: center; gap: 5px; padding: 8px 12px; border-radius: 50px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.16); font-size: 12px; font-weight: 500; color: rgba(255,255,255,.85); }
+  .shutter { width: 80px; height: 80px; border-radius: 50%; border: 3px solid rgba(255,255,255,.96); display: flex; align-items: center; justify-content: center; }
+  .inner { width: 64px; height: 64px; border-radius: 50%; background: #fff; }
+  .count { padding: 8px 12px; border-radius: 50px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.16); font-size: 12px; font-weight: 500; color: rgba(255,255,255,.9); }
+</style>
+</head>
+<body>
+  <div class="screen">
+    <div class="photo"></div>
+    <div class="sun"></div>
+    <div class="m1"></div>
+    <div class="m2"></div>
+
+    <div class="top">
+      <div class="row">
+        <span class="dot"></span>
+        <div class="name"><b>PENTAX K-x</b><span>接続中</span></div>
+        <div class="center">
+          <div class="summary"><span style="color:#8BE6FF">P</span><span class="sep"> · </span>1/125<span class="sep"> · </span>F5.6<span class="sep"> · </span>ISO 400<span class="sep"> · </span>オート</div>
+        </div>
+        <span class="pill">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F4F6F9" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M21.5 10.5v3"/><rect x="4.5" y="9.5" width="10" height="5" rx="1" fill="#F4F6F9" stroke="none"/></svg>
+          5.42V
+        </span>
+        <span class="circle">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#F4F6F9" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+        </span>
+        <span class="circle">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="#F4F6F9"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
+        </span>
+      </div>
+      <div class="savedRow">
+        <div class="saved"><span style="width:6px;height:6px;border-radius:50%;background:#3DDC84;display:inline-block"></span>保存しました</div>
+      </div>
+    </div>
+
+    <div class="dock">
+      <div class="zoom">
+        <span class="plus">+</span>
+        <span class="pct">100%</span>
+        <span class="minus">−</span>
+      </div>
+      <div class="detail">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".9" fill="rgba(255,255,255,.85)" stroke="none"/></svg>
+        詳細
+      </div>
+      <div class="shutter"><div class="inner"></div></div>
+      <div class="count">3 枚</div>
+    </div>
+  </div>
+</body>
+</html>
