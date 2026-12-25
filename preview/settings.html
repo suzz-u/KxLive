@@ -6,19 +6,20 @@
 <title>Cam Tether - 露出設定</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: #F7F7FA; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; -webkit-font-smoothing: antialiased; }
-  .bg { position: absolute; inset: 0; background: linear-gradient(165deg, #131c26 0%, #27394b 34%, #73899c 55%, #d8b18c 68%, #8a6750 74%, #231b16 82%, #120e0c 100%); }
-  .dim { position: absolute; inset: 0; background: rgba(4,6,9,.72); }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: #F4F6F9; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; -webkit-font-smoothing: antialiased; }
+  .bg { position: absolute; inset: 0; background: #0E1015; }
+  .dim { position: absolute; inset: 0; background: rgba(4,6,9,.7); }
   .center { position: relative; height: 100vh; display: flex; align-items: center; justify-content: center; padding: 14px; }
-  .panel { width: 100%; background: #191B21; border: 1px solid rgba(255,255,255,.12); border-radius: 28px; padding: 22px 20px 18px; }
+  .panel { width: 100%; background: #171B22; border: 1px solid rgba(255,255,255,.08); border-radius: 24px; padding: 20px; }
   .head { display: flex; align-items: center; }
-  .head h1 { flex: 1; font-size: 22px; font-weight: 700; }
-  .close { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center; }
-  .label { font-size: 12px; font-weight: 500; letter-spacing: .4px; color: #9B9EA8; margin-top: 18px; }
+  .head h1 { flex: 1; font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
+  .close { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,.08); display: flex; align-items: center; justify-content: center; }
+  .divider { height: 1px; background: rgba(255,255,255,.06); margin-top: 16px; }
+  .label { font-size: 12px; font-weight: 500; letter-spacing: .3px; color: #9AA3AF; margin-top: 16px; }
   .row { display: flex; gap: 8px; margin-top: 8px; overflow: hidden; }
-  .chip { flex: none; padding: 9px 14px; border-radius: 13px; background: #23252E; color: #E9EAF0; font-size: 14px; font-weight: 500; white-space: nowrap; }
+  .chip { flex: none; padding: 9px 13px; border-radius: 10px; background: #222730; color: #DEE3EA; font-size: 13px; font-weight: 500; white-space: nowrap; }
   .on { background: #4FD3F7; color: #04202B; font-weight: 600; }
-  .note { font-size: 11px; color: #6E717C; margin-top: 20px; }
+  .note { font-size: 11px; color: #6B7480; margin-top: 18px; }
 </style>
 </head>
 <body>
@@ -29,7 +30,7 @@
       <div class="head">
         <h1>露出設定</h1>
         <span class="close">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9B9EA8" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </span>
       </div>
 
@@ -37,21 +38,25 @@
       <div class="row">
         <span class="chip">AUTO</span><span class="chip">P</span><span class="chip">Sv</span><span class="chip">Tv</span><span class="chip on">Av</span><span class="chip">TAv</span><span class="chip">M</span>
       </div>
+      <div class="divider"></div>
 
       <div class="label">シャッタースピード</div>
       <div class="row">
         <span class="chip">1/500</span><span class="chip">1/250</span><span class="chip on">1/125</span><span class="chip">1/60</span><span class="chip">1/30</span><span class="chip">1/15</span>
       </div>
+      <div class="divider"></div>
 
       <div class="label">絞り</div>
       <div class="row">
         <span class="chip">F4</span><span class="chip">F4.5</span><span class="chip">F5</span><span class="chip on">F5.6</span><span class="chip">F6.3</span><span class="chip">F7.1</span>
       </div>
+      <div class="divider"></div>
 
       <div class="label">ISO</div>
       <div class="row">
         <span class="chip">100</span><span class="chip">200</span><span class="chip on">400</span><span class="chip">800</span><span class="chip">1600</span><span class="chip">3200</span>
       </div>
+      <div class="divider"></div>
 
       <div class="label">ホワイトバランス</div>
       <div class="row">

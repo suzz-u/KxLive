@@ -6,23 +6,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -81,36 +76,21 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
     val modeSelected = ExposureSettings.exposureModes.indexOfFirst { it.gui == info.exposureMode }
     val wbSelected = ExposureSettings.whiteBalanceModes.indexOfFirst { it.mode == info.whiteBalanceMode }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = { if (!state.exposureApplying) onDismiss() }) {
         KxDialogSurface {
-            Column(Modifier.padding(22.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "露出設定",
-                        color = KxText,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (state.exposureApplying) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 1.5.dp, color = KxTextDim)
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    KxGlassIconButton(
-                        icon = Icons.Default.Close,
-                        contentDescription = "閉じる",
-                        onClick = onDismiss,
-                        enabled = !state.exposureApplying,
-                        size = 34.dp,
-                        iconSize = 18.dp,
-                        tint = KxTextDim,
-                        backgroundColor = Color(0x14FFFFFF),
-                        borderColor = Color(0x1FFFFFFF),
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
+            Column(Modifier.padding(20.dp)) {
+                KxDialogHeader(
+                    title = "露出設定",
+                    onDismiss = onDismiss,
+                    closeEnabled = !state.exposureApplying,
+                    trailing = {
+                        if (state.exposureApplying) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 1.5.dp, color = KxTextDim)
+                        }
+                    },
+                )
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    SettingSection("露出モード") {
+                    SettingSection("露出モード", top = 14.dp) {
                         OptionRow(
                             labels = ExposureSettings.exposureModes.map { it.label },
                             selectedIndex = modeSelected,
@@ -118,7 +98,8 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                             onSelect = { index -> vm.setExposureMode(ExposureSettings.exposureModes[index]) },
                         )
                     }
-                    SettingSection("シャッタースピード") {
+                    KxHairline(Modifier.padding(top = 16.dp))
+                    SettingSection("シャッタースピード", top = 16.dp) {
                         OptionRow(
                             labels = shutterOptions.map { it.formatShutter() },
                             selectedIndex = shutterSelected,
@@ -126,7 +107,8 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                             onSelect = { index -> vm.setShutterSpeed(shutterOptions[index]) },
                         )
                     }
-                    SettingSection("絞り") {
+                    KxHairline(Modifier.padding(top = 16.dp))
+                    SettingSection("絞り", top = 16.dp) {
                         OptionRow(
                             labels = apertureOptions.map { it.formatAperture() },
                             selectedIndex = apertureSelected,
@@ -134,7 +116,8 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                             onSelect = { index -> vm.setApertureValue(apertureOptions[index]) },
                         )
                     }
-                    SettingSection("ISO") {
+                    KxHairline(Modifier.padding(top = 16.dp))
+                    SettingSection("ISO", top = 16.dp) {
                         OptionRow(
                             labels = isoOptions.map { it.toString() },
                             selectedIndex = isoSelected,
@@ -142,7 +125,8 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                             onSelect = { index -> vm.setIsoValue(isoOptions[index]) },
                         )
                     }
-                    SettingSection("ホワイトバランス") {
+                    KxHairline(Modifier.padding(top = 16.dp))
+                    SettingSection("ホワイトバランス", top = 16.dp) {
                         OptionRow(
                             labels = ExposureSettings.whiteBalanceModes.map { it.label },
                             selectedIndex = wbSelected,
@@ -150,11 +134,12 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                             onSelect = { index -> vm.setWhiteBalance(ExposureSettings.whiteBalanceModes[index]) },
                         )
                     }
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(18.dp))
                     Text(
                         "カメラ本体の設定が優先される場合があります",
                         color = KxTextFaint,
-                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
                     )
                 }
             }
@@ -163,15 +148,9 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
 }
 
 @Composable
-private fun SettingSection(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.padding(top = 18.dp)) {
-        Text(
-            title,
-            color = KxTextDim,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.4.sp,
-        )
+private fun SettingSection(title: String, top: Dp, content: @Composable () -> Unit) {
+    Column(Modifier.padding(top = top)) {
+        KxSectionLabel(title)
         Spacer(Modifier.height(8.dp))
         content()
     }
@@ -208,28 +187,29 @@ private fun OptionRow(
 
 @Composable
 private fun SettingChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(13.dp)
+    val shape = RoundedCornerShape(10.dp)
     val background = when {
         selected -> KxAccent
-        enabled -> Color(0xFF23252E)
-        else -> Color(0xFF1A1B21)
+        enabled -> Color(0xFF222730)
+        else -> Color(0xFF1B1F27)
     }
     Box(
         modifier = Modifier
             .clip(shape)
             .background(background)
             .clickable(enabled = enabled && !selected, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 13.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             color = when {
                 selected -> KxAccentInk
-                enabled -> Color(0xFFE9EAF0)
+                enabled -> Color(0xFFDEE3EA)
                 else -> KxTextFaint
             },
-            fontSize = 14.sp,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
         )

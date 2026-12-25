@@ -3,15 +3,22 @@ package com.suzzu.kxlive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,19 +35,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** フラットなカード。 */
+/** 無地の面と細い枠線だけのカード。 */
 @Composable
 fun KxCard(
     modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(22.dp),
+    shape: RoundedCornerShape = RoundedCornerShape(20.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color(0xFF16181D))
-            .border(1.dp, Color(0x14FFFFFF), shape),
+            .background(KxSurface)
+            .border(1.dp, Color(0x0FFFFFFF), shape),
     ) {
         Column(Modifier.fillMaxWidth(), content = content)
     }
@@ -52,46 +59,152 @@ fun KxDialogSurface(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(24.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color(0xFF191B21))
-            .border(1.dp, Color(0x1FFFFFFF), shape),
+            .background(Color(0xFF171B22))
+            .border(1.dp, Color(0x14FFFFFF), shape),
     ) {
         Column(Modifier.fillMaxWidth(), content = content)
     }
 }
 
+/** ダイアログの共通ヘッダー。 */
 @Composable
-fun KxAccentButton(
+fun KxDialogHeader(
+    title: String,
+    onDismiss: (() -> Unit)? = null,
+    closeEnabled: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            title,
+            color = KxText,
+            fontSize = 20.sp,
+            lineHeight = 26.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.2).sp,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) {
+            trailing()
+            if (onDismiss != null) Spacer(Modifier.width(6.dp))
+        }
+        if (onDismiss != null) {
+            KxIconButton(
+                icon = Icons.Default.Close,
+                contentDescription = "閉じる",
+                onClick = onDismiss,
+                enabled = closeEnabled,
+                size = 34.dp,
+                iconSize = 16.dp,
+                tint = KxTextDim,
+                background = Color(0x14FFFFFF),
+            )
+        }
+    }
+}
+
+@Composable
+fun KxPrimaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+    icon: ImageVector? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 11.dp),
 ) {
-    val shape = RoundedCornerShape(50)
-    Box(
+    Row(
         modifier = modifier
-            .clip(shape)
-            .background(if (enabled) KxAccent else Color(0xFF262832))
+            .clip(RoundedCornerShape(13.dp))
+            .background(if (enabled) KxAccent else Color(0xFF272C35))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(contentPadding),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
+        if (icon != null) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (enabled) KxAccentInk else KxTextFaint,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+        }
         Text(
             text,
             color = if (enabled) KxAccentInk else KxTextFaint,
             fontSize = 14.sp,
+            lineHeight = 18.sp,
             fontWeight = FontWeight.SemiBold,
         )
     }
 }
 
 @Composable
-fun KxGlassIconButton(
+fun KxSecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x14FFFFFF))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(contentPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (icon != null) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (enabled) KxTextDim else KxTextFaint,
+                modifier = Modifier.size(15.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text,
+            color = if (enabled) KxText else KxTextFaint,
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+fun KxTextButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    color: Color = KxTextDim,
+) {
+    Text(
+        text,
+        color = if (enabled) color else KxTextFaint,
+        fontSize = 13.sp,
+        lineHeight = 17.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+fun KxIconButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
@@ -100,15 +213,18 @@ fun KxGlassIconButton(
     size: Dp = 40.dp,
     iconSize: Dp = 20.dp,
     tint: Color = KxText,
-    backgroundColor: Color = Color(0x59000000),
-    borderColor: Color = Color(0x24FFFFFF),
+    background: Color = Color(0x12FFFFFF),
+    borderColor: Color? = null,
 ) {
+    var box = modifier
+        .size(size)
+        .clip(CircleShape)
+        .background(background)
+    if (borderColor != null) {
+        box = box.border(1.dp, borderColor, CircleShape)
+    }
     Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(backgroundColor)
-            .border(1.dp, borderColor, CircleShape)
+        modifier = box
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
@@ -120,4 +236,22 @@ fun KxGlassIconButton(
             modifier = Modifier.size(iconSize),
         )
     }
+}
+
+@Composable
+fun KxSectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        color = KxTextDim,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = 0.3.sp,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun KxHairline(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(Color(0x0FFFFFFF)))
 }
