@@ -18,9 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -30,39 +28,37 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** 上から光が当たったようなヘアライン付きのカード。 */
+/** フラットなカード。 */
 @Composable
 fun KxCard(
     modifier: Modifier = Modifier,
     shape: RoundedCornerShape = RoundedCornerShape(22.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val border = Brush.verticalGradient(listOf(Color(0x26FFFFFF), Color(0x0AFFFFFF)))
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF1D1F28), Color(0xFF14151B))))
-            .border(1.dp, border, shape),
+            .background(Color(0xFF16181D))
+            .border(1.dp, Color(0x14FFFFFF), shape),
     ) {
         Column(Modifier.fillMaxWidth(), content = content)
     }
 }
 
-/** ダイアログ用の浮いた面。 */
+/** ダイアログ用の面。 */
 @Composable
 fun KxDialogSurface(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(28.dp)
-    val border = Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x0DFFFFFF)))
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF20222B), Color(0xFF14151B))))
-            .border(1.dp, border, shape),
+            .background(Color(0xFF191B21))
+            .border(1.dp, Color(0x1FFFFFFF), shape),
     ) {
         Column(Modifier.fillMaxWidth(), content = content)
     }
@@ -77,15 +73,10 @@ fun KxAccentButton(
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
 ) {
     val shape = RoundedCornerShape(50)
-    val background: Brush = if (enabled) {
-        Brush.verticalGradient(listOf(KxAccentBright, KxAccentDeep))
-    } else {
-        SolidColor(Color(0xFF2A2C35))
-    }
     Box(
         modifier = modifier
             .clip(shape)
-            .background(background)
+            .background(if (enabled) KxAccent else Color(0xFF262832))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(contentPadding),
         contentAlignment = Alignment.Center,

@@ -30,9 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -211,10 +209,10 @@ private fun OptionRow(
 @Composable
 private fun SettingChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(13.dp)
-    val background: Brush = when {
-        selected -> Brush.verticalGradient(listOf(KxAccentBright, KxAccentDeep))
-        enabled -> SolidColor(Color(0xFF23252E))
-        else -> SolidColor(Color(0xFF1A1B21))
+    val background = when {
+        selected -> KxAccent
+        enabled -> Color(0xFF23252E)
+        else -> Color(0xFF1A1B21)
     }
     Box(
         modifier = Modifier

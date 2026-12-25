@@ -523,7 +523,7 @@ private fun EmptyViewfinder(state: UiState) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(0xFF181B24), Color(0xFF06070A))))
+            .background(Color(0xFF0E1015))
     ) {
         Canvas(Modifier.fillMaxSize().padding(28.dp)) {
             val c = Color.White.copy(alpha = 0.10f)
@@ -1089,17 +1089,12 @@ private fun ShutterButton(
 ) {
     Box(
         modifier = modifier
-            .size(size + 12.dp)
+            .size(size)
             .clip(CircleShape)
             .clickable(enabled = !busy, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "シャッター" },
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .size(size + 12.dp)
-                .background(Color(0x1FFFFFFF), CircleShape)
-        )
         Box(
             Modifier
                 .size(size)
