@@ -61,7 +61,7 @@ object PhotoInfo {
         val exposure = double(ExifInterface.TAG_EXPOSURE_TIME)
             ?: double(ExifInterface.TAG_SHUTTER_SPEED_VALUE)?.let { 2.0.pow(-it) }
         if (exposure != null && exposure > 0) add("シャッター", formatShutter(exposure))
-        val fNumber = double(ExifInterface.TAG_FNUMBER)
+        val fNumber = double(ExifInterface.TAG_F_NUMBER)
             ?: double(ExifInterface.TAG_APERTURE_VALUE)?.let { 2.0.pow(it / 2.0) }
         if (fNumber != null && fNumber > 0) add("絞り", formatAperture(fNumber))
         text("PhotographicSensitivity", "ISOSpeedRatings")?.let { iso ->
