@@ -26,6 +26,14 @@ fun findMassStorageInterface(device: UsbDevice): UsbInterface? {
             return intf
         }
     }
+    // ベンダ独自クラスでマスストレージを話すカメラ向けの最終フォールバック
+    // (PTP の bulk インターフェースは除く)
+    for (i in 0 until device.interfaceCount) {
+        val intf = device.getInterface(i)
+        if (intf.interfaceClass != 6 && bulkEndpoints(intf) != null) {
+            return intf
+        }
+    }
     return null
 }
 

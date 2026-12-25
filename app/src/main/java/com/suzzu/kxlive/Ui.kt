@@ -27,7 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -150,7 +150,7 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             TextButton(onClick = onShowLogs) {
                 Icon(
-                    Icons.Outlined.Terminal,
+                    Icons.Outlined.Info,
                     contentDescription = null,
                     tint = KxTextDim,
                     modifier = Modifier.size(18.dp),

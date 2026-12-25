@@ -48,26 +48,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var captureStartedAt = 0L
     private var imageSeq = 0L
 
-    private val permissionReceiver = object : BroadcastReceiver() {
+    private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action != ACTION_USB_PERMISSION) return
-            val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-            val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
-            _state.update { it.copy(permissionPending = false) }
-            if (device == null) return
-            if (granted) {
-                connectNow(device)
-            } else {
-                log("USB アクセスが拒否されました")
-                _state.update { it.copy(notice = "USB へのアクセスが許可されませんでした。もう一度「接続」を押して許可してください。") }
+            when (intent?.action) {
+                ACTION_USB_PERMISSION -> {
+                    val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+                    val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
+                    _state.update { it.copy(permissionPending = false) }
+                    if (device == null) return
+                    if (granted) {
+                        connectNow(device)
+                    } else {
+                        log("USB アクセスが拒否されました")
+                        _state.update { it.copy(notice = "USB へのアクセスが許可されませんでした。もう一度「接続」を押して許可してください。") }
+                    }
+                }
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> {
+                    log("USB デバイスが外されました")
+                    refreshDevices()
+                    if (_state.value.connected || _state.value.connecting) {
+                        disconnectDeviceGone("カメラが外されました")
+                    }
+                }
             }
         }
     }
 
     init {
-        val filter = IntentFilter(ACTION_USB_PERMISSION)
+        val filter = IntentFilter().apply {
+            addAction(ACTION_USB_PERMISSION)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
         ContextCompat.registerReceiver(
-            application, permissionReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
+            application, usbReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
         )
         refreshDevices()
     }
@@ -144,6 +157,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     throw PentaxException("USB インターフェースを取得できませんでした")
                 }
                 claimedInterface = intf
+                // USB Mass Storage Bulk-Only Transport のリセット (Best Effort)
+                runCatching {
+                    conn.controlTransfer(0x21, 0xFF, 0, intf.id, null, 0, 1000)
+                    conn.controlTransfer(0xA1, 0xFE, 0, intf.id, ByteArray(1), 1, 1000)
+                }.onFailure { log("BOT リセット: ${it.message}") }
                 val transport = ScsiBot(conn, epIn, epOut)
                 bot = transport
                 runCatching { inquiry(transport) }
@@ -224,6 +242,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         captureStartedAt = 0L
     }
 
+    private fun disconnectDeviceGone(message: String) {
+        _state.update {
+            it.copy(
+                connected = false,
+                connecting = false,
+                permissionPending = false,
+                cameraInfo = null,
+                capturing = false,
+                downloading = false,
+                notice = message,
+            )
+        }
+        monitorJob?.cancel()
+        monitorJob = null
+        camera = null
+        bot?.close()
+        bot = null
+        val conn = connection
+        val intf = claimedInterface
+        connection = null
+        claimedInterface = null
+        if (conn != null) {
+            if (intf != null) runCatching { conn.releaseInterface(intf) }
+            runCatching { conn.close() }
+        }
+        failedBufferMask = 0
+        captureStartedAt = 0L
+    }
+
     // ---- 撮影・監視ループ ----
 
     fun capture() {
@@ -259,11 +306,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 try {
                     val st = cam.fullStatus()
                     _state.update { it.copy(cameraInfo = toCameraInfo(st)) }
-                    val mask = st.bufmask
+                    val mask = st.bufmask and 0xFFFF
                     if (mask != 0 && mask != failedBufferMask) {
+                        val bufno = Integer.numberOfTrailingZeros(mask)
                         _state.update { it.copy(downloading = true, capturing = true) }
                         try {
-                            val bytes = downloadBufferWithRetry(cam, 0, st)
+                            val bytes = downloadBufferWithRetry(cam, bufno, st)
                             val frame = processImage(bytes)
                             _state.update {
                                 it.copy(
@@ -272,7 +320,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                     captureCount = it.captureCount + 1,
                                 )
                             }
-                            val deleted = runCatching { cam.deleteBuffer(0) }
+                            val deleted = runCatching { cam.deleteBuffer(bufno) }
                                 .onFailure { log("バッファ削除失敗: ${it.message}") }
                                 .isSuccess
                             failedBufferMask = if (deleted) 0 else mask
@@ -434,7 +482,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
-        runCatching { getApplication<Application>().unregisterReceiver(permissionReceiver) }
+        runCatching { getApplication<Application>().unregisterReceiver(usbReceiver) }
         monitorJob?.cancel()
         monitorJob = null
         camera = null
