@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -130,7 +132,6 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
         ) {
             Spacer(Modifier.height(14.dp))
@@ -190,12 +191,18 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
             if (state.updateAvailable != null) {
+                Spacer(Modifier.height(16.dp))
                 UpdateBanner(onOpen = vm::openUpdateDialog)
-                Spacer(Modifier.height(20.dp))
             }
 
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val viewportHeight = maxHeight
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = viewportHeight).padding(vertical = 16.dp),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
             // ヒーロー
             Text(
                 "カメラの写真を、\nすぐ大きく。",
@@ -225,7 +232,8 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                         size = 30.dp,
                         iconSize = 15.dp,
                         tint = KxTextDim,
-                        background = Color(0x12FFFFFF),                    )
+                        background = Color(0x12FFFFFF),
+                    )
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -247,10 +255,12 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                 }
             }
 
-            Spacer(Modifier.height(28.dp))
+                    }
+                }
+            }
+
             KxHairline()
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "v${state.appVersion}",
                     color = KxTextFaint,
@@ -263,7 +273,7 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                 Box(Modifier.size(3.dp).background(Color(0x3DFFFFFF), CircleShape))
                 KxTextButton("ログ", onClick = onShowLogs)
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
     if (showHelp) {

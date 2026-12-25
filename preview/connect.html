@@ -7,14 +7,15 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { background: #0A0C10; color: #F4F6F9; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; -webkit-font-smoothing: antialiased; }
-  body { min-height: 100vh; }
-  .wrap { min-height: 100vh; padding: 60px 20px 28px; display: flex; flex-direction: column; }
+  body { height: 100vh; overflow: hidden; }
+  .wrap { height: 100vh; padding: 60px 20px 14px; display: flex; flex-direction: column; }
   .top { display: flex; align-items: center; }
   .mark { width: 34px; height: 34px; border-radius: 10px; background: #4FD3F7; display: flex; align-items: center; justify-content: center; flex: none; }
   .brand { font-size: 18px; font-weight: 600; letter-spacing: -.2px; margin-left: 10px; }
   .spacer { flex: 1; }
   .recheck { display: flex; align-items: center; gap: 5px; padding: 8px 11px; border-radius: 12px; background: rgba(255,255,255,.07); font-size: 12px; font-weight: 500; color: #9AA3AF; }
-  h1 { font-size: 27px; line-height: 35px; font-weight: 700; letter-spacing: -.5px; margin-top: 24px; }
+  .mid { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 16px 0; }
+  h1 { font-size: 27px; line-height: 35px; font-weight: 700; letter-spacing: -.5px; }
   .lead { font-size: 13px; line-height: 20px; color: #9AA3AF; margin-top: 10px; }
   .section { display: flex; align-items: center; margin-top: 28px; }
   .label { flex: 1; font-size: 12px; font-weight: 500; letter-spacing: .3px; color: #9AA3AF; }
@@ -25,8 +26,8 @@
   .dev b { display: block; font-size: 15px; line-height: 20px; font-weight: 600; }
   .dev span { display: block; font-size: 12px; line-height: 16px; color: #9AA3AF; margin-top: 2px; }
   .btn { padding: 10px 16px; border-radius: 13px; background: #4FD3F7; color: #04202B; font-size: 14px; font-weight: 600; margin-left: 8px; white-space: nowrap; }
-  .line { height: 1px; background: rgba(255,255,255,.06); margin-top: 28px; }
-  .footer { display: flex; align-items: center; margin-top: 10px; }
+  .line { height: 1px; background: rgba(255,255,255,.06); }
+  .footer { display: flex; align-items: center; padding: 2px 0 8px; }
   .ver { font-size: 11px; font-weight: 500; color: #6B7480; }
   .link { padding: 8px 10px; font-size: 13px; font-weight: 500; color: #9AA3AF; }
   .dot { width: 3px; height: 3px; border-radius: 50%; background: rgba(255,255,255,.24); }
@@ -46,21 +47,23 @@
       </div>
     </div>
 
-    <h1>カメラの写真を、<br>すぐ大きく。</h1>
-    <div class="lead">シャッターを切った直後の一枚を、この画面に表示します。</div>
+    <div class="mid">
+      <h1>カメラの写真を、<br>すぐ大きく。</h1>
+      <div class="lead">シャッターを切った直後の一枚を、この画面に表示します。</div>
 
-    <div class="section">
-      <span class="label">カメラ</span>
-      <span class="rescan">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-      </span>
-    </div>
-    <div class="card">
-      <div class="tile">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#8BE6FF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V7"/><circle cx="12" cy="4" r="1.6"/><path d="M12 17l-4-2.5M12 13l4-2.5"/><circle cx="7.5" cy="14" r="1.2"/><rect x="14.8" y="9" width="3" height="3" rx=".5"/></svg>
+      <div class="section">
+        <span class="label">カメラ</span>
+        <span class="rescan">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </span>
       </div>
-      <div class="dev"><b>PENTAX カメラ</b><span>MSC · VID 0A00 PID 1234</span></div>
-      <div class="btn">接続</div>
+      <div class="card">
+        <div class="tile">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#8BE6FF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V7"/><circle cx="12" cy="4" r="1.6"/><path d="M12 17l-4-2.5M12 13l4-2.5"/><circle cx="7.5" cy="14" r="1.2"/><rect x="14.8" y="9" width="3" height="3" rx=".5"/></svg>
+        </div>
+        <div class="dev"><b>PENTAX カメラ</b><span>MSC · VID 0A00 PID 1234</span></div>
+        <div class="btn">接続</div>
+      </div>
     </div>
 
     <div class="line"></div>
