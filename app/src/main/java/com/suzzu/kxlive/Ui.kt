@@ -60,9 +60,9 @@ fun KxApp(state: UiState, viewModel: MainViewModel) {
     var showLogs by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(KxBlack)) {
         if (state.connected) {
-            MonitorScreen(viewModel = viewModel, state = state, onShowLogs = { showLogs = true })
+            MonitorScreen(vm = viewModel, state = state, onShowLogs = { showLogs = true })
         } else {
-            ConnectScreen(viewModel = viewModel, state = state, onShowLogs = { showLogs = true })
+            ConnectScreen(vm = viewModel, state = state, onShowLogs = { showLogs = true })
         }
         NoticeBar(
             notice = state.notice,
