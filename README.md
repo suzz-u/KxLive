@@ -18,10 +18,11 @@ K-x は USB 経由のライブビューには対応していないため、シ�
 
 ## ビルド (GitHub Actions)
 
-`main` に push すると `.github/workflows/android.yml` がデバッグ APK をビルドします。
+`main` に push すると `.github/workflows/android.yml` がデバッグ APK をビルドし、
+GitHub の **Releases**（タグ `latest`）に `app-debug.apk` を添付します。
 
-- かんたんな方法: GitHub の **Releases** ページ（タグ `latest`）から `app-debug.apk` を直接ダウンロードして端末にインストール。
-- または Actions タブ → 実行 → Artifacts から `KxLive-debug-apk` をダウンロードし、展開した `app-debug.apk` をインストール。
+1. https://github.com/suzz-u/KxLive/releases/tag/latest を開く
+2. Assets の `app-debug.apk` をダウンロードして端末にインストール
 
 ## 使い方
 

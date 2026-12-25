@@ -12,6 +12,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
+import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.AndroidViewModel
@@ -120,11 +121,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun requestUsbPermission(device: UsbDevice) {
         _state.update { it.copy(permissionPending = true, notice = null) }
         val intent = Intent(ACTION_USB_PERMISSION).setPackage(getApplication<Application>().packageName)
+        // UsbManager は結果の EXTRA_DEVICE / EXTRA_PERMISSION_GRANTED を fill-in Intent で渡すため、
+        // FLAG_IMMUTABLE だと extras が落ちる。明示パッケージの mutable PendingIntent にする。
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         val pending = PendingIntent.getBroadcast(
             getApplication(),
             device.deviceId,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            flags
         )
         usbManager.requestPermission(device, pending)
         viewModelScope.launch {
