@@ -114,6 +114,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(candidates = list) }
     }
 
+    fun rescanDevices() {
+        refreshDevices()
+        val count = _state.value.candidates.count { it.canTether || it.needsMscForPentax }
+        log("USB デバイスを再確認しました ($count 台)")
+        _state.update {
+            it.copy(
+                notice = if (count == 0) {
+                    "カメラが見つかりませんでした。USB ケーブルとカメラの電源を確認してください。"
+                } else {
+                    null
+                }
+            )
+        }
+    }
+
     fun onUsbAttached(device: UsbDevice?) {
         refreshDevices()
         if (_state.value.connected || _state.value.connecting || _state.value.permissionPending) return
@@ -441,6 +456,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             log("保存しました: ${saved.name} (${if (saved.inGallery) "Pictures/KxLive" else "アプリ領域"})")
         }
         imageSeq++
+        val capturedAt = System.currentTimeMillis()
+        val details = runCatching {
+            PhotoInfo.extract(bytes, bitmap, saved?.name, bytes.size, capturedAt)
+        }.onFailure { log("写真情報の解析失敗: ${it.message}") }.getOrDefault(emptyList())
         return ImageFrame(
             id = imageSeq,
             bitmap = bitmap,
@@ -449,6 +468,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             savedName = saved?.name,
             inGallery = saved?.inGallery ?: false,
             byteCount = bytes.size,
+            details = details,
         )
     }
 
@@ -618,6 +638,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ---- 表示用 ----
+
+    fun announceBattery() {
+        val info = _state.value.cameraInfo ?: return
+        val pct = info.batteryPercent
+        val volt = info.batteryVolt
+        if (pct == null && volt == null) return
+        val parts = mutableListOf<String>()
+        if (pct != null) parts.add(if (volt != null) "$pct%（推定）" else "$pct%")
+        if (volt != null) parts.add("%.2fV".format(volt))
+        val level = if (info.batteryLow) "残りわずか" else "正常"
+        _state.update { it.copy(notice = "カメラの電池: ${parts.joinToString(" / ")}（$level）") }
+    }
 
     fun dismissNotice() {
         _state.update { it.copy(notice = null) }

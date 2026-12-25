@@ -13,6 +13,10 @@ val KxAmber = Color(0xFFFFC857)
 val KxText = Color(0xFFF2F3F5)
 val KxTextDim = Color(0xFF9AA0A6)
 val KxGreen = Color(0xFF4CC38A)
+val KxBackgroundTop = Color(0xFF121419)
+val KxCardBorder = Color(0x1FFFFFFF)
+val KxCardBorderStrong = Color(0x33FFFFFF)
+val KxGlass = Color(0xCC14161A)
 
 private val KxColors = darkColorScheme(
     primary = KxAccent,

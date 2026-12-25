@@ -59,6 +59,9 @@ class PentaxCamera(
 
     val modelName: String get() = model?.name ?: "PENTAX"
 
+    /** 単三電池 (4 本) で動く機種かどうか。電池残量の推定レンジに使う。 */
+    val isAaBattery: Boolean get() = model?.aaBattery ?: false
+
     private val littleEndian: Boolean get() = model?.littleEndian ?: false
 
     companion object {

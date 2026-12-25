@@ -41,6 +41,8 @@ class PtpCamera(
     private var baselineReady = false
     private var lastScan = 0L
     private var scanErrorLogged = false
+    private var batteryPercent: Int? = null
+    private var lastBatteryAt = 0L
 
     private data class PendingObject(
         val handle: Int,
@@ -123,6 +125,8 @@ class PtpCamera(
         private const val OC_GET_OBJECT = 0x1009
         private const val OC_GET_PARTIAL_OBJECT = 0x101B
         private const val OC_INITIATE_CAPTURE = 0x101C
+        private const val OC_GET_DEVICE_PROP_VALUE = 0x1015
+        private const val DPC_BATTERY_LEVEL = 0x5001
 
         private const val OC_CANON_INITIATE_CAPTURE_IN_MEMORY = 0x901A
         private const val OC_PANASONIC_INITIATE_CAPTURE = 0x9404
@@ -161,6 +165,7 @@ class PtpCamera(
         private const val DOWNLOAD_CHUNK = 1024 * 1024
         private const val MAX_DOWNLOAD = 64 * 1024 * 1024
         private const val GENERIC_SCAN_INTERVAL_MS = 450L
+        private const val BATTERY_POLL_MS = 20_000L
         private const val PTP_RC_DEVICE_BUSY = 0x2019
         private const val PTP_RC_PARAMETER_NOT_SUPPORTED = 0x2006
         private const val PTP_RC_INVALID_PARAMETER = 0x201D
@@ -198,7 +203,8 @@ class PtpCamera(
         }
 
         if (isEos) prepareEos() else prepareGeneric()
-        return null
+        updateBattery(force = true)
+        return batteryInfo()
     }
 
     override fun close() {
@@ -770,11 +776,63 @@ class PtpCamera(
         return String(b, start, bytes, Charsets.UTF_16LE).trimEnd('\u0000')
     }
 
+    // ---- 電池残量 (標準 PTP プロパティ 0x5001) ----
+
+    private fun readBatteryPercent(): Int? {
+        if (!ops.contains(OC_GET_DEVICE_PROP_VALUE)) return null
+        val r = try {
+            bot.transact(OC_GET_DEVICE_PROP_VALUE, intArrayOf(DPC_BATTERY_LEVEL), expectDataIn = true)
+        } catch (e: Exception) {
+            return null
+        }
+        if (!r.isOk) return null
+        val d = r.data ?: return null
+        val v = when {
+            d.size >= 4 -> le32(d, 0)
+            d.size >= 2 -> le16(d, 0)
+            d.size == 1 -> d[0].toInt() and 0xFF
+            else -> return null
+        }
+        return if (v in 0..100) v else null
+    }
+
+    private fun updateBattery(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastBatteryAt < BATTERY_POLL_MS) return
+        lastBatteryAt = now
+        val p = readBatteryPercent() ?: return
+        if (p != batteryPercent) {
+            batteryPercent = p
+            log("電池残量: $p%")
+        }
+    }
+
+    private fun batteryInfo(): CameraInfo? {
+        val p = batteryPercent ?: return null
+        return CameraInfo(
+            exposureModeLabel = "—",
+            shutterText = "—",
+            apertureText = "—",
+            isoText = "ISO —",
+            batteryVolt = null,
+            batteryLow = p <= 15,
+            jpegMode = true,
+            bufferCount = 0,
+            batteryPercent = p,
+            hasExposure = false,
+        )
+    }
+
     override fun capture() {
         if (!sessionOpen) throw PtpException(0, "カメラに接続されていません")
         if (isEos) captureEos() else captureGeneric()
     }
 
-    override fun poll(onBusy: (Boolean) -> Unit): PollResult =
-        if (isEos) pollEos(onBusy) else pollGeneric(onBusy)
+    override fun poll(onBusy: (Boolean) -> Unit): PollResult {
+        val res = if (isEos) pollEos(onBusy) else pollGeneric(onBusy)
+        if (res.info != null) return res
+        updateBattery()
+        val info = batteryInfo()
+        return if (info != null) res.copy(info = info) else res
+    }
 }

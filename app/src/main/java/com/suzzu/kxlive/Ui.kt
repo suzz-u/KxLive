@@ -4,10 +4,15 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,7 +32,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -48,14 +56,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.material.icons.filled.Close
 
 @Composable
 fun KxApp(state: UiState, viewModel: MainViewModel) {
@@ -80,8 +93,61 @@ fun KxApp(state: UiState, viewModel: MainViewModel) {
                 onDismiss = viewModel::dismissUpdateDialog,
                 onUpdate = viewModel::startUpdate,
                 onInstall = viewModel::installUpdate,
+                onRecheck = { viewModel.checkForUpdate(true) },
             )
         }
+    }
+}
+
+@Composable
+private fun KxCard(
+    modifier: Modifier = Modifier,
+    background: Brush? = null,
+    borderColor: Color = KxCardBorder,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(background ?: Brush.verticalGradient(listOf(Color(0xFF1B1D23), Color(0xFF14161A))))
+            .border(1.dp, borderColor, RoundedCornerShape(20.dp)),
+        content = content,
+    )
+}
+
+@Composable
+private fun PillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    accent: Color = KxText,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (enabled) Color(0x1FFFFFFF) else Color(0x0AFFFFFF))
+            .border(1.dp, if (enabled) KxCardBorderStrong else KxCardBorder, RoundedCornerShape(50))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (loading) {
+            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = accent)
+            Spacer(Modifier.width(6.dp))
+        } else if (icon != null) {
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text,
+            color = if (enabled) KxText else KxTextDim,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -89,8 +155,9 @@ fun KxApp(state: UiState, viewModel: MainViewModel) {
 private fun NoticeBar(notice: String?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     if (notice == null) return
     Surface(
-        color = Color(0xEE2A1518),
-        shape = RoundedCornerShape(12.dp),
+        color = Color(0xF21B1418),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Color(0x33FF8A8E)),
         modifier = modifier.statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth(),
     ) {
         Row(
@@ -115,24 +182,89 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(KxBlack)
+            .background(
+                Brush.verticalGradient(
+                    listOf(KxBackgroundTop, Color(0xFF090A0D), KxBlack)
+                )
+            )
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(26.dp))
-        Text(
-            "K-x Live",
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
-            color = KxText,
-        )
-        Text(
-            "USB カメラテザーモニター",
-            style = MaterialTheme.typography.titleMedium,
-            color = KxTextDim,
-        )
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(24.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFFFF7276), Color(0xFFC8393E)))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Outlined.PhotoCamera,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Cam Tether",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = KxText,
+                )
+                Text(
+                    "USB カメラテザーモニター",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = KxTextDim,
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                color = Color(0x14FFFFFF),
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, KxCardBorder),
+            ) {
+                Text(
+                    "v${state.appVersion}",
+                    color = KxTextDim,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
+            if (state.updateAvailable != null) {
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    color = Color(0x264CC38A),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, KxGreen.copy(alpha = 0.4f)),
+                ) {
+                    Text(
+                        "更新あり",
+                        color = KxGreen,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            PillButton(
+                text = if (state.updateChecking) "確認中…" else "再確認する",
+                icon = Icons.Outlined.Refresh,
+                accent = KxAccent,
+                enabled = !state.updateChecking,
+                loading = state.updateChecking,
+                onClick = { vm.checkForUpdate(true) },
+            )
+        }
+        Spacer(Modifier.height(16.dp))
 
         if (state.updateAvailable != null) {
             UpdateCard(onOpen = vm::openUpdateDialog)
@@ -143,9 +275,33 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
             ConnectingCard(state)
         } else {
             val tether = state.candidates.filter { it.canTether }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    "接続できるデバイス",
+                    color = KxTextDim,
+                    style = MaterialTheme.typography.labelLarge,
+                    letterSpacing = 0.6.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = { vm.rescanDevices() },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .semantics { contentDescription = "デバイスを再確認" },
+                ) {
+                    Icon(
+                        Icons.Outlined.Refresh,
+                        contentDescription = null,
+                        tint = KxTextDim,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
             if (tether.isNotEmpty()) {
-                Text("接続できるデバイス", color = KxTextDim, style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.height(8.dp))
                 tether.forEach { c ->
                     DeviceCard(c, onConnect = { vm.connectTo(c.device) })
                     Spacer(Modifier.height(10.dp))
@@ -161,7 +317,7 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
 
         Spacer(Modifier.height(18.dp))
         SetupStepsCard()
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
@@ -175,33 +331,17 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(6.dp))
-                Text("ログ", color = KxTextDim)
-            }
-            TextButton(onClick = { vm.checkForUpdate(true) }, enabled = !state.updateChecking) {
-                if (state.updateChecking) {
-                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = KxTextDim)
-                    Spacer(Modifier.width(6.dp))
-                    Text("確認中…", color = KxTextDim)
-                } else {
-                    Text("アップデートを確認", color = KxTextDim)
-                }
+                Text("ログを表示", color = KxTextDim)
             }
         }
-        Text(
-            "v${state.appVersion}",
-            color = Color(0xFF6B7078),
-            style = MaterialTheme.typography.labelSmall,
-            fontFamily = FontFamily.Monospace,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
     }
 }
 
 @Composable
 private fun ConnectingCard(state: UiState) {
-    Surface(color = KxSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+    KxCard {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(26.dp), color = KxAccent, strokeWidth = 3.dp)
             Spacer(Modifier.width(14.dp))
             Column {
@@ -210,6 +350,7 @@ private fun ConnectingCard(state: UiState) {
                     color = KxText,
                     fontWeight = FontWeight.SemiBold,
                 )
+                Spacer(Modifier.height(2.dp))
                 Text(
                     "カメラの電源が入っていることを確認してください",
                     color = KxTextDim,
@@ -222,29 +363,41 @@ private fun ConnectingCard(state: UiState) {
 
 @Composable
 private fun DeviceCard(c: UsbCandidate, onConnect: () -> Unit) {
-    Surface(color = KxSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+    KxCard {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Outlined.Usb,
-                contentDescription = null,
-                tint = KxText,
-                modifier = Modifier.size(28.dp),
-            )
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0x1AFFFFFF)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Outlined.Usb,
+                    contentDescription = null,
+                    tint = KxText,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(c.label, color = KxText, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(2.dp))
                 Text(
                     c.detail,
                     color = KxTextDim,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
                 )
             }
+            Spacer(Modifier.width(8.dp))
             Button(
                 onClick = onConnect,
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(containerColor = KxAccent, contentColor = Color.White),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
             ) {
-                Text("接続")
+                Text("接続", fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -252,19 +405,28 @@ private fun DeviceCard(c: UsbCandidate, onConnect: () -> Unit) {
 
 @Composable
 private fun EmptyDeviceCard() {
-    Surface(color = KxSurface, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+    KxCard {
         Column(
-            Modifier.padding(20.dp),
+            Modifier.padding(horizontal = 20.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                Icons.Outlined.Usb,
-                contentDescription = null,
-                tint = KxTextDim,
-                modifier = Modifier.size(44.dp),
-            )
-            Spacer(Modifier.height(10.dp))
+            Box(
+                Modifier
+                    .size(58.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x14FFFFFF)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Outlined.Usb,
+                    contentDescription = null,
+                    tint = KxTextDim,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
             Text("カメラを USB で接続してください", color = KxText, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
             Text(
                 "ケーブルを挿すと、ここに接続できるカメラが表示されます。",
                 color = KxTextDim,
@@ -276,10 +438,9 @@ private fun EmptyDeviceCard() {
 
 @Composable
 private fun PtpWarningCard() {
-    Surface(
-        color = Color(0x33FFC857),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth(),
+    KxCard(
+        background = Brush.verticalGradient(listOf(Color(0xFF2A2314), Color(0xFF1C1810))),
+        borderColor = KxAmber.copy(alpha = 0.35f),
     ) {
         Column(Modifier.padding(16.dp)) {
             Text("PTP モードで接続されています", color = KxAmber, fontWeight = FontWeight.SemiBold)
@@ -295,18 +456,21 @@ private fun PtpWarningCard() {
 
 @Composable
 private fun SetupStepsCard() {
-    Surface(color = KxSurfaceHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
+    KxCard {
+        Column(Modifier.padding(18.dp)) {
             Text("カメラ側の設定", color = KxText, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             StepRow("1", "カメラの USB 接続を「PC接続」または「PTP」に（PENTAX は「MSC」）")
             StepRow("2", "USB ケーブルを USB OTG アダプター経由でこの端末に接続し、電源を ON にする")
             StepRow("3", "表示されたカメラの「接続」を押して USB アクセスを許可する")
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
             Spacer(Modifier.height(10.dp))
             Text(
                 "多くのカメラは USB 経由のライブビューに対応していないため、シャッターを切った直後の写真を大きく表示します。カメラ本体のシャッターでも自動で取り込みます。写真は端末の Pictures/KxLive に保存されます。",
                 color = KxTextDim,
                 style = MaterialTheme.typography.bodySmall,
+                lineHeight = 18.sp,
             )
         }
     }
@@ -314,7 +478,7 @@ private fun SetupStepsCard() {
 
 @Composable
 private fun StepRow(num: String, text: String) {
-    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
         Box(
             Modifier.size(22.dp).background(KxAccent, CircleShape),
             contentAlignment = Alignment.Center,
@@ -322,16 +486,25 @@ private fun StepRow(num: String, text: String) {
             Text(num, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(10.dp))
-        Text(text, color = KxText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(
+            text,
+            color = KxText,
+            style = MaterialTheme.typography.bodyMedium,
+            lineHeight = 20.sp,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
+private val GreenCardBrush = Brush.verticalGradient(listOf(Color(0xFF183025), Color(0xFF101C16)))
+
 @Composable
 private fun UpdateCard(onOpen: () -> Unit) {
-    Surface(color = Color(0x334CC38A), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+    KxCard(background = GreenCardBrush, borderColor = KxGreen.copy(alpha = 0.35f)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("新しいビルドがあります", color = KxGreen, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(2.dp))
                 Text(
                     "GitHub Releases から更新できます",
                     color = KxText,
@@ -341,9 +514,11 @@ private fun UpdateCard(onOpen: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Button(
                 onClick = onOpen,
-                colors = ButtonDefaults.buttonColors(containerColor = KxGreen, contentColor = Color.Black),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = KxGreen, contentColor = Color(0xFF07140E)),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
             ) {
-                Text("更新")
+                Text("更新", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -355,6 +530,7 @@ private fun UpdateDialog(
     onDismiss: () -> Unit,
     onUpdate: () -> Unit,
     onInstall: () -> Unit,
+    onRecheck: () -> Unit,
 ) {
     val info = state.updateAvailable ?: return
     AlertDialog(
@@ -420,7 +596,15 @@ private fun UpdateDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !state.updateDownloading) { Text("あとで") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = onRecheck,
+                    enabled = !state.updateDownloading && !state.updateChecking,
+                ) {
+                    Text(if (state.updateChecking) "確認中…" else "再確認する")
+                }
+                TextButton(onClick = onDismiss, enabled = !state.updateDownloading) { Text("あとで") }
+            }
         },
     )
 }
@@ -434,11 +618,12 @@ fun LogDialog(logs: List<String>, onDismiss: () -> Unit) {
     }
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             color = KxSurfaceHigh,
+            border = BorderStroke(1.dp, KxCardBorderStrong),
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f),
         ) {
-            Column(Modifier.padding(14.dp)) {
+            Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "ログ",
@@ -449,7 +634,7 @@ fun LogDialog(logs: List<String>, onDismiss: () -> Unit) {
                     )
                     TextButton(onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("KxLive log", logs.joinToString("\n")))
+                        cm.setPrimaryClip(ClipData.newPlainText("Cam Tether log", logs.joinToString("\n")))
                         Toast.makeText(context, "ログをコピーしました", Toast.LENGTH_SHORT).show()
                     }) {
                         Text("コピー")
@@ -465,8 +650,9 @@ fun LogDialog(logs: List<String>, onDismiss: () -> Unit) {
                         state = listState,
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color(0xFF0B0C0E), RoundedCornerShape(8.dp))
-                            .padding(8.dp),
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF0B0C0E))
+                            .padding(10.dp),
                     ) {
                         items(logs) { line ->
                             Text(

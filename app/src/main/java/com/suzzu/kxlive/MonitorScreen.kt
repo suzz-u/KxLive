@@ -18,11 +18,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,8 +45,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.BatteryFull
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -91,6 +95,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -109,6 +114,7 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
     var confirmDisconnect by remember { mutableStateOf(false) }
     var savedBadge by remember { mutableStateOf(false) }
     var showReturnHint by remember { mutableStateOf(false) }
+    var showDetails by remember { mutableStateOf(false) }
 
     val image = state.image
     val currentImage by rememberUpdatedState(image)
@@ -251,11 +257,14 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
             if (hudVisible) {
                 MonitorTopOverlay(
                     state = state,
+                    image = image,
                     wide = wide,
                     gridOn = gridOn,
                     savedBadge = savedBadge,
                     pulse = pulse,
                     onToggleGrid = { gridOn = !gridOn },
+                    onShowDetails = { if (image != null) showDetails = true },
+                    onBatteryInfo = { vm.announceBattery() },
                     onMenu = { menuOpen = true },
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
@@ -307,6 +316,7 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                         onZoomIn = { zoomTo(zoom * 1.25f) },
                         onZoomOut = { zoomTo(zoom / 1.25f) },
                         onZoomReset = { zoom = 1f; offset = Offset.Zero },
+                        onShowDetails = { showDetails = true },
                         onCapture = onShutter,
                         modifier = Modifier.align(Alignment.BottomEnd),
                     )
@@ -328,6 +338,7 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                         onZoomIn = { zoomTo(zoom * 1.25f) },
                         onZoomOut = { zoomTo(zoom / 1.25f) },
                         onZoomReset = { zoom = 1f; offset = Offset.Zero },
+                        onShowDetails = { showDetails = true },
                         onCapture = onShutter,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
@@ -345,6 +356,14 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                     .align(Alignment.TopEnd),
             ) {
                 DropdownMenuItem(
+                    text = { Text("写真の詳細") },
+                    enabled = image != null,
+                    onClick = {
+                        menuOpen = false
+                        if (image != null) showDetails = true
+                    },
+                )
+                DropdownMenuItem(
                     text = { Text(if (gridOn) "グリッドを隠す" else "グリッドを表示") },
                     onClick = {
                         menuOpen = false
@@ -359,7 +378,7 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text(if (state.updateAvailable != null) "アップデートする" else "アップデートを確認") },
+                    text = { Text(if (state.updateAvailable != null) "アップデートする" else "更新を再確認") },
                     onClick = {
                         menuOpen = false
                         if (state.updateAvailable != null) vm.openUpdateDialog() else vm.checkForUpdate(true)
@@ -374,6 +393,10 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                 )
             }
         }
+    }
+
+    if (showDetails && image != null) {
+        PhotoDetailsDialog(image = image, onDismiss = { showDetails = false })
     }
 
     if (confirmDisconnect) {
@@ -398,6 +421,75 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                 TextButton(onClick = { confirmDisconnect = false }) { Text("続ける") }
             },
         )
+    }
+}
+
+@Composable
+private fun PhotoDetailsDialog(image: ImageFrame, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = KxSurfaceHigh,
+            border = BorderStroke(1.dp, KxCardBorderStrong),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "写真の詳細",
+                            color = KxText,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        if (image.savedName != null) {
+                            Text(
+                                image.savedName,
+                                color = KxTextDim,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "閉じる", tint = KxText)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                if (image.details.isEmpty()) {
+                    Text("詳細情報はありません", color = KxTextDim, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        image.details.forEachIndexed { index, detail ->
+                            if (index > 0) {
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Text(
+                                    detail.label,
+                                    color = KxTextDim,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(0.38f),
+                                )
+                                Text(
+                                    detail.value,
+                                    color = KxText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(0.62f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -427,7 +519,11 @@ private fun statusMessage(state: UiState, busy: Boolean): String = when {
 
 @Composable
 private fun EmptyViewfinder(state: UiState) {
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.radialGradient(listOf(Color(0xFF16191F), Color(0xFF030405))))
+    ) {
         Canvas(Modifier.fillMaxSize().padding(26.dp)) {
             val c = Color.White.copy(alpha = 0.16f)
             val len = 26.dp.toPx()
@@ -529,11 +625,14 @@ private fun CompositionGrid(image: ImageFrame?, zoom: Float, modifier: Modifier 
 @Composable
 private fun MonitorTopOverlay(
     state: UiState,
+    image: ImageFrame?,
     wide: Boolean,
     gridOn: Boolean,
     savedBadge: Boolean,
     pulse: Float,
     onToggleGrid: () -> Unit,
+    onShowDetails: () -> Unit,
+    onBatteryInfo: () -> Unit,
     onMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -544,7 +643,7 @@ private fun MonitorTopOverlay(
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xF2000000), Color(0xB8000000), Color(0x00000000))
+                    listOf(Color(0xF5000000), Color(0xA8000000), Color(0x00000000))
                 )
             )
             .statusBarsPadding()
@@ -556,24 +655,26 @@ private fun MonitorTopOverlay(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 CameraIdentity(state, busy, pulse, Modifier.widthIn(max = 170.dp))
                 Spacer(Modifier.width(10.dp))
-                if (info != null) {
+                if (info != null && info.hasExposure) {
                     ExposureBar(info, Modifier.weight(1f))
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
                 Spacer(Modifier.width(4.dp))
-                BatteryBadge(info)
+                BatteryBadge(info, onBatteryInfo)
+                PhotoDetailsButton(enabled = image != null, onClick = onShowDetails)
                 GridIconButton(gridOn, onToggleGrid)
                 MenuButton(onMenu)
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 CameraIdentity(state, busy, pulse, Modifier.weight(1f))
-                BatteryBadge(info)
+                BatteryBadge(info, onBatteryInfo)
+                PhotoDetailsButton(enabled = image != null, onClick = onShowDetails)
                 GridIconButton(gridOn, onToggleGrid)
                 MenuButton(onMenu)
             }
-            if (info != null) {
+            if (info != null && info.hasExposure) {
                 Spacer(Modifier.height(8.dp))
                 ExposureBar(info)
             }
@@ -630,36 +731,69 @@ private fun CameraIdentity(
 }
 
 @Composable
-private fun BatteryBadge(info: CameraInfo?) {
-    if (info?.batteryVolt == null) return
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun BatteryBadge(info: CameraInfo?, onClick: () -> Unit) {
+    if (info == null || (info.batteryPercent == null && info.batteryVolt == null)) return
+    val low = info.batteryLow
+    val tint = if (low) KxAmber else KxText
+    Surface(
+        color = Color(0x99000000),
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, if (low) KxAmber.copy(alpha = 0.5f) else KxCardBorder),
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "電池残量の詳細" },
+    ) {
+        Row(
+            Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                if (low) Icons.Outlined.BatteryAlert else Icons.Outlined.BatteryFull,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                info.batteryPercent?.let { "$it%" } ?: (info.batteryVolt?.let { "%.2fV".format(it) } ?: "—"),
+                color = tint,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PhotoDetailsButton(enabled: Boolean, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(40.dp)
+            .semantics { contentDescription = "写真の詳細" },
+    ) {
         Icon(
-            if (info.batteryLow) Icons.Outlined.BatteryAlert else Icons.Outlined.BatteryFull,
-            contentDescription = "電池",
-            tint = if (info.batteryLow) KxAmber else KxTextDim,
-            modifier = Modifier.size(18.dp),
+            Icons.Outlined.Info,
+            contentDescription = null,
+            tint = if (enabled) KxText else Color(0x44FFFFFF),
         )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            "%.2fV".format(info.batteryVolt),
-            color = if (info.batteryLow) KxAmber else KxTextDim,
-            style = MaterialTheme.typography.labelMedium,
-            fontFamily = FontFamily.Monospace,
-        )
-        Spacer(Modifier.width(2.dp))
     }
 }
 
 @Composable
 private fun ExposureBar(info: CameraInfo, modifier: Modifier = Modifier) {
     Surface(
-        color = Color(0xCC14161A),
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, Color(0x26FFFFFF)),
+        color = Color(0xCC111317),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, Color(0x2EFFFFFF)),
         modifier = modifier,
     ) {
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 7.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ExposureCell("モード", info.exposureModeLabel, tint = Color(0xFFFFB3B6))
@@ -678,13 +812,13 @@ private fun ExposureBar(info: CameraInfo, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ExposureCell(label: String, value: String, tint: Color = Color.White) {
+private fun ExposureCell(label: String, value: String, tint: Color = Color(0xFFF7F8FA)) {
     Column(Modifier.padding(horizontal = 11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             label,
-            color = Color(0x99FFFFFF),
+            color = Color(0x8CFFFFFF),
             fontSize = 9.sp,
-            letterSpacing = 0.4.sp,
+            letterSpacing = 0.5.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
         )
@@ -703,7 +837,7 @@ private fun ExposureCell(label: String, value: String, tint: Color = Color.White
 
 @Composable
 private fun CellDivider() {
-    Box(Modifier.width(1.dp).height(24.dp).background(Color(0x26FFFFFF)))
+    Box(Modifier.width(1.dp).height(26.dp).background(Color(0x22FFFFFF)))
 }
 
 @Composable
@@ -808,26 +942,31 @@ private fun MonitorBottomDock(
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
     onZoomReset: () -> Unit,
+    onShowDetails: () -> Unit,
     onCapture: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0x00000000), Color(0xCC000000))))
+            .background(Brush.verticalGradient(listOf(Color(0x00000000), Color(0xD9000000))))
             .navigationBarsPadding()
             .displayCutoutPadding()
             .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (image != null) {
-            ZoomControl(
-                vertical = false,
-                zoom = zoom,
-                onZoomIn = onZoomIn,
-                onZoomOut = onZoomOut,
-                onZoomReset = onZoomReset,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ZoomControl(
+                    vertical = false,
+                    zoom = zoom,
+                    onZoomIn = onZoomIn,
+                    onZoomOut = onZoomOut,
+                    onZoomReset = onZoomReset,
+                )
+                Spacer(Modifier.width(8.dp))
+                DetailsChip(onClick = onShowDetails)
+            }
             Spacer(Modifier.height(12.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -884,6 +1023,7 @@ private fun MonitorRightDock(
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
     onZoomReset: () -> Unit,
+    onShowDetails: () -> Unit,
     onCapture: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -903,8 +1043,32 @@ private fun MonitorRightDock(
                 onZoomOut = onZoomOut,
                 onZoomReset = onZoomReset,
             )
+            DetailsChip(onClick = onShowDetails)
         }
         ShutterButton(busy = busy, onClick = onCapture, size = 88.dp)
+    }
+}
+
+@Composable
+private fun DetailsChip(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xCC15171B))
+            .border(1.dp, KxCardBorder, RoundedCornerShape(50))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .semantics { contentDescription = "写真の詳細" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Info, contentDescription = null, tint = KxText, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(
+            "詳細",
+            color = KxText,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -946,9 +1110,9 @@ private fun ZoomControl(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = Color(0xCC15171B),
+        color = Color(0xD9111316),
         shape = RoundedCornerShape(50),
-        border = BorderStroke(1.dp, Color(0x22FFFFFF)),
+        border = BorderStroke(1.dp, KxCardBorder),
         modifier = modifier,
     ) {
         if (vertical) {
@@ -1046,13 +1210,24 @@ private fun ShutterButton(
         Box(
             Modifier
                 .size(size)
-                .background(if (busy) Color(0x44FFFFFF) else Color(0xFFF4F4F4), CircleShape)
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xFFFDFDFD), Color(0xFFD7DADF))),
+                    CircleShape,
+                )
         )
-        Box(Modifier.size(size - 12.dp).background(Color.Black, CircleShape))
+        Box(Modifier.size(size - 12.dp).background(Color(0xFF050608), CircleShape))
         Box(
             Modifier
                 .size(size - 26.dp)
-                .background(if (busy) KxAmber else KxAccent, CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        listOf(
+                            if (busy) Color(0xFFFFDD99) else Color(0xFFFF7377),
+                            if (busy) KxAmber else KxAccent,
+                        )
+                    ),
+                    CircleShape,
+                )
         )
         if (busy) {
             CircularProgressIndicator(

@@ -14,6 +14,7 @@ data class PentaxModel(
     val maxJpegStars: Int,
     val jpegResolutions: IntArray,
     val parser: PentaxParser,
+    val aaBattery: Boolean = false,
 )
 
 /**
@@ -22,18 +23,18 @@ data class PentaxModel(
  */
 object PentaxModels {
     private val MODELS = listOf(
-        PentaxModel(0x12aa2, "*ist DS", true, true, false, false, false, 264, 3, intArrayOf(6, 4, 2), PentaxParser.ISTDS),
+        PentaxModel(0x12aa2, "*ist DS", true, true, false, false, false, 264, 3, intArrayOf(6, 4, 2), PentaxParser.ISTDS, aaBattery = true),
         PentaxModel(0x12cd2, "K20D", false, true, false, false, false, 412, 4, intArrayOf(14, 10, 6, 2), PentaxParser.K20D),
         PentaxModel(0x12c1e, "K10D", false, true, false, false, false, 392, 3, intArrayOf(10, 6, 2), PentaxParser.K10D),
         PentaxModel(0x12c20, "GX10", false, true, false, false, false, 392, 3, intArrayOf(10, 6, 2), PentaxParser.K10D),
         PentaxModel(0x12cd4, "GX20", false, true, false, false, false, 412, 4, intArrayOf(14, 10, 6, 2), PentaxParser.K20D),
-        PentaxModel(0x12dfe, "K-x", false, true, false, false, false, 436, 3, intArrayOf(12, 10, 6, 2), PentaxParser.COMMON),
-        PentaxModel(0x12cfa, "K200D", false, true, false, false, false, 408, 3, intArrayOf(10, 6, 2), PentaxParser.K200D),
+        PentaxModel(0x12dfe, "K-x", false, true, false, false, false, 436, 3, intArrayOf(12, 10, 6, 2), PentaxParser.COMMON, aaBattery = true),
+        PentaxModel(0x12cfa, "K200D", false, true, false, false, false, 408, 3, intArrayOf(10, 6, 2), PentaxParser.K200D, aaBattery = true),
         PentaxModel(0x12db8, "K-7", false, true, false, false, false, 436, 4, intArrayOf(14, 10, 6, 2), PentaxParser.COMMON),
-        PentaxModel(0x12e6c, "K-r", false, true, false, false, false, 440, 3, intArrayOf(12, 10, 6, 2), PentaxParser.COMMON),
+        PentaxModel(0x12e6c, "K-r", false, true, false, false, false, 440, 3, intArrayOf(12, 10, 6, 2), PentaxParser.COMMON, aaBattery = true),
         PentaxModel(0x12e76, "K-5", false, true, false, false, false, 444, 4, intArrayOf(16, 10, 6, 2), PentaxParser.COMMON),
-        PentaxModel(0x12d72, "K-2000", false, true, false, false, false, 412, 3, intArrayOf(10, 6, 2), PentaxParser.KM),
-        PentaxModel(0x12d73, "K-m", false, true, false, false, false, 412, 3, intArrayOf(10, 6, 2), PentaxParser.KM),
+        PentaxModel(0x12d72, "K-2000", false, true, false, false, false, 412, 3, intArrayOf(10, 6, 2), PentaxParser.KM, aaBattery = true),
+        PentaxModel(0x12d73, "K-m", false, true, false, false, false, 412, 3, intArrayOf(10, 6, 2), PentaxParser.KM, aaBattery = true),
         PentaxModel(0x12f52, "K-30", false, false, false, false, false, 452, 3, intArrayOf(16, 12, 8, 5), PentaxParser.COMMON),
         PentaxModel(0x12ef8, "K-01", false, true, false, false, false, 452, 3, intArrayOf(16, 12, 8, 5), PentaxParser.COMMON),
         PentaxModel(0x12f70, "K-5II", false, true, false, false, false, 444, 4, intArrayOf(16, 10, 6, 2), PentaxParser.COMMON),

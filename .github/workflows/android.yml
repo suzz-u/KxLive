@@ -48,13 +48,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="対応カメラ: PENTAX DSLR (K-x ほか) / PTP カメラ (Canon EOS Kiss Digital X, Nikon, Sony, FUJIFILM, Olympus, LUMIX ほか) / 撮影画面を改善"
+          NOTES="対応カメラ: PENTAX DSLR (K-x ほか) / PTP カメラ (Canon EOS Kiss Digital X, Nikon, Sony, FUJIFILM, Olympus, LUMIX ほか) / 写真の詳細表示・電池残量表示に対応"
           if gh release view latest >/dev/null 2>&1; then
-            gh release edit latest --title "K-x Live latest build" --notes "$NOTES"
+            gh release edit latest --title "Cam Tether latest build" --notes "$NOTES"
             gh release upload latest app/build/outputs/apk/debug/app-debug.apk --clobber
           else
             gh release create latest app/build/outputs/apk/debug/app-debug.apk \
-              --title "K-x Live latest build" \
+              --title "Cam Tether latest build" \
               --notes "$NOTES" \
               --prerelease \
               --target "$GITHUB_SHA"

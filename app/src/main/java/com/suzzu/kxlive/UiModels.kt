@@ -66,6 +66,8 @@ data class CameraInfo(
     val batteryLow: Boolean,
     val jpegMode: Boolean,
     val bufferCount: Int,
+    val batteryPercent: Int? = null,
+    val hasExposure: Boolean = true,
 )
 
 data class ImageFrame(
@@ -76,6 +78,7 @@ data class ImageFrame(
     val savedName: String?,
     val inGallery: Boolean,
     val byteCount: Int,
+    val details: List<PhotoDetail> = emptyList(),
 )
 
 data class UpdateInfo(
