@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cam Tether - インターバル撮影中</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: #F4F6F9; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; -webkit-font-smoothing: antialiased; }
+  .screen { position: relative; width: 100%; height: 100vh; overflow: hidden; background: #000; display: flex; align-items: center; justify-content: center; }
+  .photo { position: absolute; inset: 0; background:
+    radial-gradient(circle at 26% 22%, rgba(79,211,247,.20), rgba(79,211,247,0) 42%),
+    radial-gradient(circle at 76% 34%, rgba(255,184,107,.30), rgba(255,184,107,0) 38%),
+    linear-gradient(178deg, #0a1722 0%, #10283a 34%, #1b3f52 56%, #3c4a4f 70%, #5a5148 78%, #241f1b 88%, #100e0d 100%); }
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.62); }
+  .pill { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; padding: 4px 4px 4px 12px; border-radius: 50px; background: rgba(22,26,33,.90); border: 1px solid rgba(255,255,255,.08); white-space: nowrap; }
+  .pill span { font-size: 12px; line-height: 16px; font-weight: 500; }
+  .stop { margin-left: 4px; padding: 6px 10px; border-radius: 50px; color: #4FD3F7; font-weight: 600; }
+  .dialog { position: relative; width: min(360px, calc(100vw - 32px)); background: #171B22; border: 1px solid rgba(255,255,255,.08); border-radius: 24px; padding: 20px; margin-top: 40px; }
+  .head { display: flex; align-items: center; }
+  .head h1 { flex: 1; font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -.01em; }
+  .close { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.08); display: flex; align-items: center; justify-content: center; }
+  .label { margin-top: 14px; font-size: 12px; line-height: 16px; font-weight: 500; color: #9AA3AF; letter-spacing: .02em; }
+  .chips { margin-top: 8px; display: flex; gap: 8px; overflow: hidden; padding-right: 8px; }
+  .chip { flex: none; padding: 9px 13px; border-radius: 10px; background: #222730; color: #DEE3EA; font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap; }
+  .chip.on { background: rgba(79,211,247,.15); color: #6B7480; font-weight: 600; }
+  .note { margin-top: 8px; font-size: 11px; line-height: 15px; color: #6B7480; }
+  .hair { margin-top: 16px; height: 1px; background: rgba(255,255,255,.06); }
+  .label2 { margin-top: 16px; font-size: 12px; line-height: 16px; font-weight: 500; color: #9AA3AF; letter-spacing: .02em; }
+  .remain { margin-top: 8px; font-size: 15px; line-height: 21px; font-weight: 600; }
+  .next { margin-top: 4px; font-size: 12px; line-height: 17px; color: #9AA3AF; }
+  .bar { margin-top: 12px; height: 4px; border-radius: 50px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .bar i { display: block; width: 20%; height: 100%; border-radius: 50px; background: #4FD3F7; }
+  .primary { margin-top: 16px; padding: 11px 18px; border-radius: 13px; background: #4FD3F7; color: #04202B; font-size: 14px; line-height: 18px; font-weight: 600; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="screen">
+    <div class="photo"></div>
+    <div class="scrim"></div>
+
+    <div class="pill">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4FD3F7" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.8l2.4 2.4"/><path d="M9 2.5h6"/></svg>
+      <span style="margin-left:7px">残り 8 枚 ・ 次まで 7 秒</span>
+      <span class="stop">停止</span>
+    </div>
+
+    <div class="dialog">
+      <div class="head">
+        <h1>タイマー</h1>
+        <span class="close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </span>
+      </div>
+
+      <div class="label">セルフタイマー</div>
+      <div class="chips">
+        <span class="chip on">オフ</span>
+        <span class="chip">2秒</span>
+        <span class="chip">5秒</span>
+        <span class="chip">10秒</span>
+      </div>
+      <div class="note">シャッターを押してから撮影するまでの待ち時間です</div>
+
+      <div class="hair"></div>
+
+      <div class="label2">インターバル撮影</div>
+      <div class="remain">残り 8 枚 / 10 枚</div>
+      <div class="next">次の撮影まで 7 秒</div>
+      <div class="bar"><i></i></div>
+      <div class="primary">停止</div>
+    </div>
+  </div>
+</body>
+</html>

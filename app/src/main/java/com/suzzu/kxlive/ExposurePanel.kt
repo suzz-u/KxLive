@@ -1,32 +1,17 @@
 package com.suzzu.kxlive
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,7 +76,7 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                 )
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     SettingSection("露出モード", top = 14.dp) {
-                        OptionRow(
+                        KxOptionRow(
                             labels = ExposureSettings.exposureModes.map { it.label },
                             selectedIndex = modeSelected,
                             enabled = !busy,
@@ -100,7 +85,7 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                     }
                     KxHairline(Modifier.padding(top = 16.dp))
                     SettingSection("シャッタースピード", top = 16.dp) {
-                        OptionRow(
+                        KxOptionRow(
                             labels = shutterOptions.map { it.formatShutter() },
                             selectedIndex = shutterSelected,
                             enabled = !busy,
@@ -109,7 +94,7 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                     }
                     KxHairline(Modifier.padding(top = 16.dp))
                     SettingSection("絞り", top = 16.dp) {
-                        OptionRow(
+                        KxOptionRow(
                             labels = apertureOptions.map { it.formatAperture() },
                             selectedIndex = apertureSelected,
                             enabled = !busy,
@@ -118,7 +103,7 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                     }
                     KxHairline(Modifier.padding(top = 16.dp))
                     SettingSection("ISO", top = 16.dp) {
-                        OptionRow(
+                        KxOptionRow(
                             labels = isoOptions.map { it.toString() },
                             selectedIndex = isoSelected,
                             enabled = !busy,
@@ -127,7 +112,7 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                     }
                     KxHairline(Modifier.padding(top = 16.dp))
                     SettingSection("ホワイトバランス", top = 16.dp) {
-                        OptionRow(
+                        KxOptionRow(
                             labels = ExposureSettings.whiteBalanceModes.map { it.label },
                             selectedIndex = wbSelected,
                             enabled = !busy,
@@ -153,65 +138,5 @@ private fun SettingSection(title: String, top: Dp, content: @Composable () -> Un
         KxSectionLabel(title)
         Spacer(Modifier.height(8.dp))
         content()
-    }
-}
-
-@Composable
-private fun OptionRow(
-    labels: List<String>,
-    selectedIndex: Int,
-    enabled: Boolean,
-    onSelect: (Int) -> Unit,
-) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(selectedIndex, labels.size) {
-        if (selectedIndex in labels.indices) {
-            listState.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0))
-        }
-    }
-    LazyRow(
-        state = listState,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(end = 8.dp),
-    ) {
-        itemsIndexed(labels) { index, label ->
-            SettingChip(
-                label = label,
-                selected = index == selectedIndex,
-                enabled = enabled,
-                onClick = { onSelect(index) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun SettingChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
-    val background = when {
-        selected -> KxAccent
-        enabled -> Color(0xFF222730)
-        else -> Color(0xFF1B1F27)
-    }
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(background)
-            .clickable(enabled = enabled && !selected, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 9.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            color = when {
-                selected -> KxAccentInk
-                enabled -> Color(0xFFDEE3EA)
-                else -> KxTextFaint
-            },
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-        )
     }
 }

@@ -17,11 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -254,4 +258,64 @@ fun KxSectionLabel(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun KxHairline(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(Color(0x0FFFFFFF)))
+}
+
+/** 横スクロールの選択肢 (モード・シャッター・ISO など)。 */
+@Composable
+fun KxOptionRow(
+    labels: List<String>,
+    selectedIndex: Int,
+    enabled: Boolean = true,
+    onSelect: (Int) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(selectedIndex, labels.size) {
+        if (selectedIndex in labels.indices) {
+            listState.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0))
+        }
+    }
+    LazyRow(
+        state = listState,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(end = 8.dp),
+    ) {
+        itemsIndexed(labels) { index, label ->
+            KxOptionChip(
+                label = label,
+                selected = index == selectedIndex,
+                enabled = enabled,
+                onClick = { onSelect(index) },
+            )
+        }
+    }
+}
+
+@Composable
+fun KxOptionChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val background = when {
+        selected -> KxAccent
+        enabled -> Color(0xFF222730)
+        else -> Color(0xFF1B1F27)
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(background)
+            .clickable(enabled = enabled && !selected, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = when {
+                selected -> KxAccentInk
+                enabled -> Color(0xFFDEE3EA)
+                else -> KxTextFaint
+            },
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
 }

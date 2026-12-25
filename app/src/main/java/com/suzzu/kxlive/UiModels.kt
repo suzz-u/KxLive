@@ -120,4 +120,11 @@ data class UiState(
     val updateReady: Boolean = false,
     val canEditExposure: Boolean = false,
     val exposureApplying: Boolean = false,
+    val selfTimerSeconds: Int = 0,
+    val countdown: Int? = null,
+    val intervalSeconds: Int = 10,
+    val intervalCount: Int = 10,
+    val intervalRunning: Boolean = false,
+    val intervalRemaining: Int = 0,
+    val intervalNextIn: Int = 0,
 )

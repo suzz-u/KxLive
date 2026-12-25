@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -54,6 +55,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var ptpBot: PtpUsbBot? = null
     private var camera: TetherCamera? = null
     private var monitorJob: Job? = null
+    private var countdownJob: Job? = null
+    private var intervalJob: Job? = null
     private var captureStartedAt = 0L
     private var imageSeq = 0L
 
@@ -243,6 +246,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         notice = null,
                         canEditExposure = tether is ExposureControl,
                         exposureApplying = false,
+                        countdown = null,
+                        intervalRunning = false,
+                        intervalRemaining = 0,
+                        intervalNextIn = 0,
                     )
                 }
             } catch (e: CancellationException) {
@@ -271,6 +278,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun disconnect() {
+        cancelTimerJobs()
         _state.update {
             it.copy(
                 connected = false,
@@ -281,6 +289,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 downloading = false,
                 canEditExposure = false,
                 exposureApplying = false,
+                countdown = null,
+                intervalRunning = false,
+                intervalRemaining = 0,
+                intervalNextIn = 0,
                 notice = null,
             )
         }
@@ -290,6 +302,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun disconnectDeviceGone(message: String) {
+        cancelTimerJobs()
         _state.update {
             it.copy(
                 connected = false,
@@ -300,6 +313,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 downloading = false,
                 canEditExposure = false,
                 exposureApplying = false,
+                countdown = null,
+                intervalRunning = false,
+                intervalRemaining = 0,
+                intervalNextIn = 0,
                 notice = message,
             )
         }
@@ -405,6 +422,132 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ---- タイマー (セルフタイマー / インターバル撮影) ----
+
+    fun setSelfTimer(seconds: Int) {
+        _state.update { it.copy(selfTimerSeconds = seconds.coerceIn(0, 60)) }
+    }
+
+    fun setIntervalSeconds(seconds: Int) {
+        if (_state.value.intervalRunning) return
+        _state.update { it.copy(intervalSeconds = seconds.coerceIn(1, 3600)) }
+    }
+
+    fun setIntervalCount(count: Int) {
+        if (_state.value.intervalRunning) return
+        _state.update { it.copy(intervalCount = count.coerceIn(1, 999)) }
+    }
+
+    /** シャッター操作。セルフタイマーのカウントダウン中にもう一度押すとキャンセルする。 */
+    fun onShutterPressed() {
+        val s = _state.value
+        if (!s.connected) return
+        if (s.countdown != null) {
+            cancelCountdown()
+            return
+        }
+        if (s.capturing || s.downloading || s.intervalRunning) return
+        val delaySec = s.selfTimerSeconds
+        if (delaySec <= 0) {
+            capture()
+            return
+        }
+        countdownJob?.cancel()
+        countdownJob = viewModelScope.launch {
+            for (sec in delaySec downTo 1) {
+                _state.update { it.copy(countdown = sec) }
+                delay(1000)
+            }
+            countdownJob = null
+            _state.update { it.copy(countdown = null) }
+            val cur = _state.value
+            if (cur.connected && !cur.capturing && !cur.downloading && !cur.intervalRunning) {
+                capture()
+            }
+        }
+    }
+
+    fun cancelCountdown() {
+        countdownJob?.cancel()
+        countdownJob = null
+        _state.update { it.copy(countdown = null) }
+    }
+
+    fun startInterval() {
+        val s = _state.value
+        if (!s.connected || s.intervalRunning) return
+        val interval = s.intervalSeconds.coerceIn(1, 3600)
+        val count = s.intervalCount.coerceIn(1, 999)
+        cancelCountdown()
+        intervalJob?.cancel()
+        _state.update {
+            it.copy(
+                intervalRunning = true,
+                intervalRemaining = count,
+                intervalNextIn = interval,
+                notice = null,
+            )
+        }
+        log("インターバル撮影を開始: ${interval}秒間隔・${count}枚")
+        intervalJob = viewModelScope.launch {
+            val myJob = coroutineContext[Job]
+            var remaining = count
+            try {
+                while (isActive && remaining > 0 && _state.value.connected) {
+                    var waited = 0
+                    while (waited < interval && isActive) {
+                        _state.update { it.copy(intervalNextIn = (interval - waited).coerceAtLeast(1)) }
+                        delay(1000)
+                        waited++
+                    }
+                    if (!isActive || !_state.value.connected) break
+
+                    // 前の取り込みが終わるのを待ってからシャッターを切る
+                    var busyWait = 0L
+                    while (isActive && (_state.value.capturing || _state.value.downloading) && busyWait < 120_000) {
+                        delay(200)
+                        busyWait += 200
+                    }
+                    if (!isActive || !_state.value.connected) break
+
+                    _state.update { it.copy(intervalNextIn = 0) }
+                    capture()
+
+                    // 撮影と取り込みが終わるのを待つ
+                    var shotWait = 0L
+                    while (isActive && (_state.value.capturing || _state.value.downloading) && shotWait < 130_000) {
+                        delay(200)
+                        shotWait += 200
+                    }
+                    remaining--
+                    _state.update { it.copy(intervalRemaining = remaining) }
+                }
+            } finally {
+                if (intervalJob === myJob) {
+                    intervalJob = null
+                    _state.update {
+                        it.copy(intervalRunning = false, intervalRemaining = 0, intervalNextIn = 0)
+                    }
+                }
+            }
+        }
+    }
+
+    fun stopInterval() {
+        val job = intervalJob
+        intervalJob = null
+        job?.cancel()
+        _state.update { it.copy(intervalRunning = false, intervalRemaining = 0, intervalNextIn = 0) }
+    }
+
+    private fun cancelTimerJobs() {
+        countdownJob?.cancel()
+        countdownJob = null
+        val job = intervalJob
+        intervalJob = null
+        job?.cancel()
+    }
+
     // ---- 撮影・監視ループ ----
 
     fun capture() {
@@ -492,6 +635,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     log("状態取得エラー ($failures): ${e.message}")
                     if (failures >= 3) {
                         val msg = e.message ?: e.javaClass.simpleName
+                        cancelTimerJobs()
                         closeCameraQuietly()
                         _state.update {
                             it.copy(
@@ -502,6 +646,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 downloading = false,
                                 canEditExposure = false,
                                 exposureApplying = false,
+                                countdown = null,
+                                intervalRunning = false,
+                                intervalRemaining = 0,
+                                intervalNextIn = 0,
                                 notice = "カメラとの接続が切れました: $msg",
                             )
                         }
@@ -739,6 +887,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         runCatching { getApplication<Application>().unregisterReceiver(usbReceiver) }
+        cancelTimerJobs()
         monitorJob?.cancel()
         monitorJob = null
         camera = null
