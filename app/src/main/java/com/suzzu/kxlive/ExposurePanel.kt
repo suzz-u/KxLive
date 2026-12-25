@@ -212,7 +212,7 @@ private fun OptionRow(
 private fun SettingChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(13.dp)
     val background: Brush = when {
-        selected -> Brush.verticalGradient(listOf(Color(0xFFFF6F64), Color(0xFFE33B33)))
+        selected -> Brush.verticalGradient(listOf(KxAccentBright, KxAccentDeep))
         enabled -> SolidColor(Color(0xFF23252E))
         else -> SolidColor(Color(0xFF1A1B21))
     }
@@ -227,7 +227,7 @@ private fun SettingChip(label: String, selected: Boolean, enabled: Boolean, onCl
         Text(
             label,
             color = when {
-                selected -> Color.White
+                selected -> KxAccentInk
                 enabled -> Color(0xFFE9EAF0)
                 else -> KxTextFaint
             },

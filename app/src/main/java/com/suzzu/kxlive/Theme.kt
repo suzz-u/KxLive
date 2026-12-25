@@ -8,7 +8,10 @@ import androidx.compose.ui.graphics.Color
 val KxBlack = Color(0xFF0A0B0F)
 val KxSurface = Color(0xFF15161B)
 val KxSurfaceHigh = Color(0xFF1E2027)
-val KxAccent = Color(0xFFFF5A52)
+val KxAccent = Color(0xFF4FD3F7)
+val KxAccentBright = Color(0xFF8BE6FF)
+val KxAccentDeep = Color(0xFF22B4E8)
+val KxAccentInk = Color(0xFF04202B)
 val KxAmber = Color(0xFFFFB86B)
 val KxText = Color(0xFFF7F7FA)
 val KxTextDim = Color(0xFF9B9EA8)
@@ -21,7 +24,7 @@ val KxGlass = Color(0xCC15171D)
 
 private val KxColors = darkColorScheme(
     primary = KxAccent,
-    onPrimary = Color.White,
+    onPrimary = KxAccentInk,
     secondary = KxTextDim,
     onSecondary = KxBlack,
     background = KxBlack,

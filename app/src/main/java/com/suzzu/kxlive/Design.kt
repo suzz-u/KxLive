@@ -78,7 +78,7 @@ fun KxAccentButton(
 ) {
     val shape = RoundedCornerShape(50)
     val background: Brush = if (enabled) {
-        Brush.verticalGradient(listOf(Color(0xFFFF6F64), Color(0xFFE33B33)))
+        Brush.verticalGradient(listOf(KxAccentBright, KxAccentDeep))
     } else {
         SolidColor(Color(0xFF2A2C35))
     }
@@ -92,7 +92,7 @@ fun KxAccentButton(
     ) {
         Text(
             text,
-            color = if (enabled) Color.White else KxTextFaint,
+            color = if (enabled) KxAccentInk else KxTextFaint,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
         )

@@ -811,7 +811,7 @@ private fun ExposureSummary(info: CameraInfo, modifier: Modifier = Modifier) {
                 withStyle(SpanStyle(color = Color(0x66FFFFFF))) { append("  ·  ") }
             }
             if (index == 0) {
-                withStyle(SpanStyle(color = Color(0xFFFF9C95))) { append(part) }
+                withStyle(SpanStyle(color = KxAccentBright)) { append(part) }
             } else {
                 append(part)
             }
