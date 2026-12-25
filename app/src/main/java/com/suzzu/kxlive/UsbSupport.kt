@@ -7,8 +7,21 @@ import android.hardware.usb.UsbInterface
 
 const val PENTAX_VENDOR_ID = 0x0A17
 const val PENTAX_VENDOR_ID_ALT = 0x0A0C
+const val CANON_VENDOR_ID = 0x04A9
+const val CANON_EOS_KISS_DIGITAL_X_PID = 0x3110
 
-/** USB マスストレージ (SCSI transparent / Bulk-Only) のインターフェースを探す。 */
+fun bulkEndpoints(intf: UsbInterface): Pair<UsbEndpoint, UsbEndpoint>? {
+    var epIn: UsbEndpoint? = null
+    var epOut: UsbEndpoint? = null
+    for (i in 0 until intf.endpointCount) {
+        val ep = intf.getEndpoint(i)
+        if (ep.type != UsbConstants.USB_ENDPOINT_XFER_BULK) continue
+        if (ep.direction == UsbConstants.USB_DIR_IN) epIn = ep else epOut = ep
+    }
+    return if (epIn != null && epOut != null) epIn to epOut else null
+}
+
+/** USB マスストレージ (SCSI transparent / Bulk-Only) のインターフェースを探す（PENTAX K-x 用）。 */
 fun findMassStorageInterface(device: UsbDevice): UsbInterface? {
     for (i in 0 until device.interfaceCount) {
         val intf = device.getInterface(i)
@@ -37,40 +50,47 @@ fun findMassStorageInterface(device: UsbDevice): UsbInterface? {
     return null
 }
 
-fun bulkEndpoints(intf: UsbInterface): Pair<UsbEndpoint, UsbEndpoint>? {
-    var epIn: UsbEndpoint? = null
-    var epOut: UsbEndpoint? = null
-    for (i in 0 until intf.endpointCount) {
-        val ep = intf.getEndpoint(i)
-        if (ep.type != UsbConstants.USB_ENDPOINT_XFER_BULK) continue
-        if (ep.direction == UsbConstants.USB_DIR_IN) epIn = ep else epOut = ep
-    }
-    return if (epIn != null && epOut != null) epIn to epOut else null
-}
-
-fun isPtpDevice(device: UsbDevice): Boolean {
+/** Still Image / PTP インターフェース (class 6, subclass 1, protocol 1) を探す（Canon EOS 用）。 */
+fun findPtpInterface(device: UsbDevice): UsbInterface? {
     for (i in 0 until device.interfaceCount) {
         val intf = device.getInterface(i)
-        if (intf.interfaceClass == 6 && // Still Image
+        if (intf.interfaceClass == 6 &&
             intf.interfaceSubclass == 1 &&
-            intf.interfaceProtocol == 1
+            intf.interfaceProtocol == 1 &&
+            bulkEndpoints(intf) != null
         ) {
-            return true
+            return intf
         }
     }
-    return false
+    return null
 }
 
+fun isPtpDevice(device: UsbDevice): Boolean = findPtpInterface(device) != null
+
 fun candidateFor(device: UsbDevice): UsbCandidate {
-    val intf = findMassStorageInterface(device)
-    val eps = intf?.let { bulkEndpoints(it) }
+    val pentax = device.vendorId == PENTAX_VENDOR_ID || device.vendorId == PENTAX_VENDOR_ID_ALT
+    val canon = device.vendorId == CANON_VENDOR_ID
+    val msc = findMassStorageInterface(device)
+    val mscEps = msc?.let { bulkEndpoints(it) }
+    val ptp = findPtpInterface(device)
+    val ptpEps = ptp?.let { bulkEndpoints(it) }
+    val kind = when {
+        pentax && msc != null && mscEps != null -> CameraKind.PENTAX_KX
+        canon && ptp != null && ptpEps != null -> CameraKind.CANON_EOS
+        else -> CameraKind.OTHER
+    }
     return UsbCandidate(
         device = device,
-        botInterface = intf,
-        epIn = eps?.first,
-        epOut = eps?.second,
-        isPentaxVendor = device.vendorId == PENTAX_VENDOR_ID || device.vendorId == PENTAX_VENDOR_ID_ALT,
-        isPtp = isPtpDevice(device),
+        kind = kind,
+        mscInterface = msc,
+        mscEpIn = mscEps?.first,
+        mscEpOut = mscEps?.second,
+        ptpInterface = ptp,
+        ptpEpIn = ptpEps?.first,
+        ptpEpOut = ptpEps?.second,
+        isPentaxVendor = pentax,
+        isCanonVendor = canon,
+        isPtp = ptp != null,
     )
 }
 

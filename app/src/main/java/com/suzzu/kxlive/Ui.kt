@@ -29,11 +29,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Usb
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,6 +73,14 @@ fun KxApp(state: UiState, viewModel: MainViewModel) {
         )
         if (showLogs) {
             LogDialog(logs = state.logs, onDismiss = { showLogs = false })
+        }
+        if (state.updateDialogOpen && state.updateAvailable != null) {
+            UpdateDialog(
+                state = state,
+                onDismiss = viewModel::dismissUpdateDialog,
+                onUpdate = viewModel::startUpdate,
+                onInstall = viewModel::installUpdate,
+            )
         }
     }
 }
@@ -118,11 +128,16 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
             color = KxText,
         )
         Text(
-            "PENTAX K-x テザーモニター",
+            "PENTAX K-x / Canon EOS Kiss Digital X テザーモニター",
             style = MaterialTheme.typography.titleMedium,
             color = KxTextDim,
         )
         Spacer(Modifier.height(22.dp))
+
+        if (state.updateAvailable != null) {
+            UpdateCard(onOpen = vm::openUpdateDialog)
+            Spacer(Modifier.height(12.dp))
+        }
 
         if (state.connecting || state.permissionPending) {
             ConnectingCard(state)
@@ -138,7 +153,7 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
             } else {
                 EmptyDeviceCard()
             }
-            if (state.candidates.any { it.isPtp && it.isPentaxVendor && !it.canTether }) {
+            if (state.candidates.any { it.needsMscForPentax }) {
                 Spacer(Modifier.height(12.dp))
                 PtpWarningCard()
             }
@@ -147,7 +162,11 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
         Spacer(Modifier.height(18.dp))
         SetupStepsCard()
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             TextButton(onClick = onShowLogs) {
                 Icon(
                     Icons.Outlined.Info,
@@ -158,7 +177,23 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 Text("ログ", color = KxTextDim)
             }
+            TextButton(onClick = { vm.checkForUpdate(true) }, enabled = !state.updateChecking) {
+                if (state.updateChecking) {
+                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = KxTextDim)
+                    Spacer(Modifier.width(6.dp))
+                    Text("確認中…", color = KxTextDim)
+                } else {
+                    Text("アップデートを確認", color = KxTextDim)
+                }
+            }
         }
+        Text(
+            "v${state.appVersion}",
+            color = Color(0xFF6B7078),
+            style = MaterialTheme.typography.labelSmall,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(20.dp))
     }
 }
@@ -231,7 +266,7 @@ private fun EmptyDeviceCard() {
             Spacer(Modifier.height(10.dp))
             Text("カメラを USB で接続してください", color = KxText, fontWeight = FontWeight.SemiBold)
             Text(
-                "ケーブルを挿すと、ここに PENTAX K-x が表示されます。",
+                "ケーブルを挿すと、ここに PENTAX K-x や Canon EOS Kiss Digital X が表示されます。",
                 color = KxTextDim,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -264,12 +299,12 @@ private fun SetupStepsCard() {
         Column(Modifier.padding(16.dp)) {
             Text("カメラ側の設定", color = KxText, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
-            StepRow("1", "カメラの MENU を開き、「USB接続」を「MSC」に設定")
-            StepRow("2", "USB ケーブルを USB OTG アダプター経由でこの端末に接続")
-            StepRow("3", "カメラの電源を ON にし、撮影モード（M / Av / Tv など）にする")
+            StepRow("1", "PENTAX K-x: MENU →「USB接続」を「MSC」に")
+            StepRow("2", "Canon EOS Kiss Digital X: MENU →「通信設定」を「PC接続」に")
+            StepRow("3", "USB ケーブルを USB OTG アダプター経由でこの端末に接続し、電源を ON にする")
             Spacer(Modifier.height(10.dp))
             Text(
-                "K-x は USB 経由のライブビューに対応していないため、シャッターを切った直後の写真を大きく表示します。カメラ本体のシャッターでも自動で取り込みます。写真は端末の Pictures/KxLive に保存されます。",
+                "K-x と Kiss Digital X は USB 経由のライブビューに対応していないため、シャッターを切った直後の写真を大きく表示します。カメラ本体のシャッターでも自動で取り込みます。写真は端末の Pictures/KxLive に保存されます。",
                 color = KxTextDim,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -289,6 +324,105 @@ private fun StepRow(num: String, text: String) {
         Spacer(Modifier.width(10.dp))
         Text(text, color = KxText, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
+}
+
+@Composable
+private fun UpdateCard(onOpen: () -> Unit) {
+    Surface(color = Color(0x334CC38A), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("新しいビルドがあります", color = KxGreen, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "GitHub Releases から更新できます",
+                    color = KxText,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Button(
+                onClick = onOpen,
+                colors = ButtonDefaults.buttonColors(containerColor = KxGreen, contentColor = Color.Black),
+            ) {
+                Text("更新")
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateDialog(
+    state: UiState,
+    onDismiss: () -> Unit,
+    onUpdate: () -> Unit,
+    onInstall: () -> Unit,
+) {
+    val info = state.updateAvailable ?: return
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = KxSurfaceHigh,
+        title = { Text("アップデート", color = KxText, fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text("新しいビルドが見つかりました。", color = KxText, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "配信日時: ${Updater.formatTimestamp(info.updatedAtMs)}",
+                    color = KxTextDim,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (info.sizeBytes > 0) {
+                    Text(
+                        "サイズ: %.1f MB".format(info.sizeBytes / (1024.0 * 1024.0)),
+                        color = KxTextDim,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Text(
+                    "現在のバージョン: v${state.appVersion}",
+                    color = KxTextDim,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Spacer(Modifier.height(12.dp))
+                when {
+                    state.updateDownloading -> {
+                        val p = state.updateProgress ?: 0f
+                        LinearProgressIndicator(
+                            progress = { p },
+                            color = KxAmber,
+                            trackColor = KxSurface,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "ダウンロード中… ${(p * 100).toInt()}%",
+                            color = KxText,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    state.updateReady -> Text(
+                        "ダウンロード済みです。インストールしてください。",
+                        color = KxGreen,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    else -> Text(
+                        "APK をダウンロードしてインストーラーを開きます。端末によっては「提供元不明のアプリ」の許可が必要です。",
+                        color = KxTextDim,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            when {
+                state.updateDownloading -> TextButton(onClick = {}, enabled = false) { Text("ダウンロード中…") }
+                state.updateReady -> TextButton(onClick = onInstall) { Text("インストール") }
+                else -> TextButton(onClick = onUpdate) { Text("ダウンロードして更新") }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !state.updateDownloading) { Text("あとで") }
+        },
+    )
 }
 
 @Composable

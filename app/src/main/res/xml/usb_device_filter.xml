@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- PENTAX Corp. vendor id 0x0A17 (2583). 実際の判定はアプリ内で MSC インターフェースと
-         SCSI INQUIRY を見て行うので、VID が違うカメラでも手動接続は可能です。 -->
+    <!-- PENTAX Corp. 0x0A17 (2583) -->
     <usb-device vendor-id="2583" />
+    <!-- Canon Inc. 0x04A9 : 0x3110 = EOS Kiss Digital X / EOS 400D / Digital Rebel XTi -->
+    <usb-device vendor-id="1193" product-id="12560" />
 </resources>

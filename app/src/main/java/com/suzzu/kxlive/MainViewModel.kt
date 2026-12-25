@@ -12,12 +12,16 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
@@ -27,6 +31,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -42,10 +48,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var connection: UsbDeviceConnection? = null
     private var claimedInterface: UsbInterface? = null
-    private var bot: ScsiBot? = null
-    private var camera: PentaxCamera? = null
+    private var scsiBot: ScsiBot? = null
+    private var ptpBot: PtpUsbBot? = null
+    private var camera: TetherCamera? = null
     private var monitorJob: Job? = null
-    private var failedBufferMask = 0
     private var captureStartedAt = 0L
     private var imageSeq = 0L
 
@@ -84,15 +90,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             application, usbReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
         )
         refreshDevices()
+        checkForUpdate(userInitiated = false)
     }
 
     // ---- デバイス一覧・接続 ----
 
     fun refreshDevices() {
         val list = usbManager.deviceList.values.map { candidateFor(it) }
-            .filter { it.canTether || it.isPentaxVendor || it.isPtp }
+            .filter { it.canTether || it.needsMscForPentax }
             .sortedWith(
-                compareByDescending<UsbCandidate> { it.canTether && it.isPentaxVendor }
+                compareByDescending<UsbCandidate> { it.canTether && (it.isPentaxVendor || it.isCanonVendor) }
                     .thenByDescending { it.canTether }
             )
         _state.update { it.copy(candidates = list) }
@@ -101,10 +108,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onUsbAttached(device: UsbDevice?) {
         refreshDevices()
         if (_state.value.connected || _state.value.connecting || _state.value.permissionPending) return
-        val target = device ?: _state.value.candidates.firstOrNull { it.canTether && it.isPentaxVendor }?.device
-            ?: return
-        val cand = _state.value.candidates.firstOrNull { it.device.deviceId == target.deviceId }
-        if (cand != null && cand.canTether && cand.isPentaxVendor) {
+        val target = device ?: _state.value.candidates.firstOrNull { it.canTether }?.device ?: return
+        val cand = _state.value.candidates.firstOrNull { it.device.deviceId == target.deviceId } ?: return
+        if (cand.canTether && (cand.isPentaxVendor || cand.isCanonVendor)) {
             connectTo(target)
         }
     }
@@ -146,48 +152,69 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 closeCameraQuietly()
                 val cand = candidateFor(device)
-                val intf = cand.botInterface ?: throw PentaxException(
-                    if (cand.isPtp) {
-                        "PTP モードで接続されています。カメラの MENU で「USB接続」を「MSC」に変更してください。"
-                    } else {
-                        "USB マスストレージとして使えるカメラが見つかりませんでした。"
-                    }
-                )
-                val epIn = cand.epIn ?: throw PentaxException("USB IN エンドポイントが見つかりません")
-                val epOut = cand.epOut ?: throw PentaxException("USB OUT エンドポイントが見つかりません")
-                log("デバイスを開きます (VID %04X PID %04X)".format(device.vendorId, device.productId))
+                log("デバイスを開きます (VID %04X PID %04X, kind=${cand.kind})".format(device.vendorId, device.productId))
                 val conn = usbManager.openDevice(device) ?: throw PentaxException("USB デバイスを開けませんでした")
                 connection = conn
-                if (!conn.claimInterface(intf, true)) {
-                    throw PentaxException("USB インターフェースを取得できませんでした")
-                }
-                claimedInterface = intf
-                // USB Mass Storage Bulk-Only Transport のリセット (Best Effort)
-                runCatching {
-                    conn.controlTransfer(0x21, 0xFF, 0, intf.id, null, 0, 1000)
-                    conn.controlTransfer(0xA1, 0xFE, 0, intf.id, ByteArray(1), 1, 1000)
-                }.onFailure { log("BOT リセット: ${it.message}") }
-                val transport = ScsiBot(conn, epIn, epOut)
-                bot = transport
-                runCatching { inquiry(transport) }
-                    .onSuccess { (vendor, product) ->
-                        log("SCSI INQUIRY: vendor=\"$vendor\" product=\"$product\"")
-                        val v = vendor.uppercase(Locale.US)
-                        if (v.isNotEmpty() && v !in listOf("PENTAX", "SAMSUNG", "RICOHIMG")) {
-                            log("注意: PENTAX 以外のベンダー文字列です ($vendor)")
+
+                val tether: TetherCamera = when (cand.kind) {
+                    CameraKind.PENTAX_KX -> {
+                        val intf = cand.mscInterface
+                            ?: throw PentaxException("USB マスストレージのインターフェースが見つかりません")
+                        val epIn = cand.mscEpIn ?: throw PentaxException("USB IN エンドポイントが見つかりません")
+                        val epOut = cand.mscEpOut ?: throw PentaxException("USB OUT エンドポイントが見つかりません")
+                        if (!conn.claimInterface(intf, true)) {
+                            throw PentaxException("USB インターフェースを取得できませんでした")
                         }
+                        claimedInterface = intf
+                        // USB Mass Storage Bulk-Only Transport のリセット (Best Effort)
+                        runCatching {
+                            conn.controlTransfer(0x21, 0xFF, 0, intf.id, null, 0, 1000)
+                            conn.controlTransfer(0xA1, 0xFE, 0, intf.id, ByteArray(1), 1, 1000)
+                        }.onFailure { log("BOT リセット: ${it.message}") }
+                        val transport = ScsiBot(conn, epIn, epOut)
+                        scsiBot = transport
+                        runCatching { inquiry(transport) }
+                            .onSuccess { (vendor, product) ->
+                                log("SCSI INQUIRY: vendor=\"$vendor\" product=\"$product\"")
+                                val v = vendor.uppercase(Locale.US)
+                                if (v.isNotEmpty() && v !in listOf("PENTAX", "SAMSUNG", "RICOHIMG")) {
+                                    log("注意: PENTAX 以外のベンダー文字列です ($vendor)")
+                                }
+                            }
+                            .onFailure { log("SCSI INQUIRY 失敗: ${it.message}") }
+                        PentaxTetherCamera(PentaxCamera(transport) { msg -> log(msg) }) { msg -> log(msg) }
                     }
-                    .onFailure { log("SCSI INQUIRY 失敗: ${it.message}") }
-                val cam = PentaxCamera(transport) { msg -> log(msg) }
-                camera = cam
-                val st = cam.connect()
-                launchMonitor(cam)
+                    CameraKind.CANON_EOS -> {
+                        val intf = cand.ptpInterface
+                            ?: throw PentaxException("PTP インターフェースが見つかりません")
+                        val epIn = cand.ptpEpIn ?: throw PentaxException("USB IN エンドポイントが見つかりません")
+                        val epOut = cand.ptpEpOut ?: throw PentaxException("USB OUT エンドポイントが見つかりません")
+                        if (!conn.claimInterface(intf, true)) {
+                            throw PentaxException("USB インターフェースを取得できませんでした")
+                        }
+                        claimedInterface = intf
+                        val transport = PtpUsbBot(conn, epIn, epOut)
+                        ptpBot = transport
+                        CanonEosCamera(transport) { msg -> log(msg) }
+                    }
+                    CameraKind.OTHER -> throw PentaxException(
+                        if (cand.needsMscForPentax) {
+                            "PTP モードで接続されています。カメラの MENU で「USB接続」を「MSC」に変更してください。"
+                        } else {
+                            "対応していない USB デバイスです。"
+                        }
+                    )
+                }
+
+                camera = tether
+                val info = tether.open()
+                launchMonitor(tether)
                 _state.update {
                     it.copy(
                         connected = true,
                         connecting = false,
-                        cameraName = "PENTAX K-x",
-                        cameraInfo = toCameraInfo(st),
+                        cameraName = tether.name,
+                        cameraInfo = info,
                         captureCount = 0,
                         notice = null,
                     )
@@ -196,6 +223,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 throw e
             } catch (e: Exception) {
                 log("接続失敗: ${e.message}")
+                val wasCanon = candidateFor(device).kind == CameraKind.CANON_EOS
                 closeCameraQuietly()
                 _state.update {
                     it.copy(
@@ -203,7 +231,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         connected = false,
                         cameraInfo = null,
                         notice = "接続に失敗しました: ${e.message ?: e.javaClass.simpleName}\n" +
-                            "カメラの「USB接続」が MSC になっているか、電源を入れ直して再試行してください。",
+                            if (wasCanon) {
+                                "カメラの「通信設定」が「PC接続」になっているか、電源を入れ直して再試行してください。"
+                            } else {
+                                "カメラの「USB接続」が MSC になっているか、電源を入れ直して再試行してください。"
+                            },
                     )
                 }
             }
@@ -227,26 +259,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun closeCameraQuietly() {
-        monitorJob?.cancel()
-        monitorJob = null
-        val cam = camera
-        camera = null
-        if (cam != null) runCatching { cam.disconnect() }
-        bot?.close()
-        bot = null
-        val conn = connection
-        connection = null
-        val intf = claimedInterface
-        claimedInterface = null
-        if (conn != null) {
-            if (intf != null) runCatching { conn.releaseInterface(intf) }
-            runCatching { conn.close() }
-        }
-        failedBufferMask = 0
-        captureStartedAt = 0L
-    }
-
     private fun disconnectDeviceGone(message: String) {
         _state.update {
             it.copy(
@@ -262,8 +274,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         monitorJob?.cancel()
         monitorJob = null
         camera = null
-        bot?.close()
-        bot = null
+        scsiBot?.close()
+        scsiBot = null
+        ptpBot?.close()
+        ptpBot = null
         val conn = connection
         val intf = claimedInterface
         connection = null
@@ -272,7 +286,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (intf != null) runCatching { conn.releaseInterface(intf) }
             runCatching { conn.close() }
         }
-        failedBufferMask = 0
+        captureStartedAt = 0L
+    }
+
+    private fun closeCameraQuietly() {
+        monitorJob?.cancel()
+        monitorJob = null
+        val cam = camera
+        camera = null
+        if (cam != null) runCatching { cam.close() }
+        scsiBot?.close()
+        scsiBot = null
+        ptpBot?.close()
+        ptpBot = null
+        val conn = connection
+        connection = null
+        val intf = claimedInterface
+        claimedInterface = null
+        if (conn != null) {
+            if (intf != null) runCatching { conn.releaseInterface(intf) }
+            runCatching { conn.close() }
+        }
         captureStartedAt = 0L
     }
 
@@ -289,7 +323,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             try {
-                cam.shutter()
+                cam.capture()
                 log("シャッターを切りました")
             } catch (e: Exception) {
                 log("シャッター失敗: ${e.message}")
@@ -303,21 +337,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun launchMonitor(cam: PentaxCamera) {
+    private fun launchMonitor(cam: TetherCamera) {
         monitorJob?.cancel()
         monitorJob = viewModelScope.launch(cameraDispatcher) {
             var failures = 0
             while (isActive) {
+                if (camera !== cam) break
                 try {
-                    val st = cam.fullStatus()
-                    _state.update { it.copy(cameraInfo = toCameraInfo(st)) }
-                    val mask = st.bufmask and 0xFFFF
-                    if (mask != 0 && mask != failedBufferMask) {
-                        val bufno = Integer.numberOfTrailingZeros(mask)
-                        _state.update { it.copy(downloading = true, capturing = true) }
+                    val res = cam.poll { busy ->
+                        _state.update { it.copy(downloading = busy && it.connected) }
+                    }
+                    if (res.info != null) {
+                        _state.update { it.copy(cameraInfo = res.info) }
+                    }
+                    if (res.notice != null) {
+                        _state.update { it.copy(notice = res.notice) }
+                    }
+                    if (res.jpeg != null) {
                         try {
-                            val bytes = downloadBufferWithRetry(cam, bufno, st)
-                            val frame = processImage(bytes)
+                            val frame = processImage(res.jpeg)
                             _state.update {
                                 it.copy(
                                     image = frame,
@@ -325,38 +363,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                     captureCount = it.captureCount + 1,
                                 )
                             }
-                            val deleted = runCatching { cam.deleteBuffer(bufno) }
-                                .onFailure { log("バッファ削除失敗: ${it.message}") }
-                                .isSuccess
-                            failedBufferMask = if (deleted) 0 else mask
                         } catch (e: Exception) {
-                            log("画像取り込み失敗: ${e.message}")
+                            log("画像処理失敗: ${e.message}")
                             _state.update {
                                 it.copy(notice = "画像の取り込みに失敗しました: ${e.message ?: e.javaClass.simpleName}")
                             }
-                            failedBufferMask = mask
                         }
+                    }
+                    if (res.captureFinished || res.jpeg != null) {
                         captureStartedAt = 0L
-                        _state.update { it.copy(downloading = false, capturing = false) }
-                    } else {
-                        if (mask == 0) failedBufferMask = 0
-                        val capturing = _state.value.capturing
-                        if (capturing) {
-                            if (captureStartedAt == 0L) captureStartedAt = System.currentTimeMillis()
-                            if (System.currentTimeMillis() - captureStartedAt > 120_000) {
-                                log("撮影待機がタイムアウトしました")
-                                captureStartedAt = 0L
-                                _state.update {
-                                    it.copy(
-                                        capturing = false,
-                                        notice = "撮影が完了しませんでした。もう一度シャッターを押してみてください。"
-                                    )
-                                }
+                        _state.update { it.copy(capturing = false, downloading = false) }
+                    }
+
+                    if (_state.value.capturing) {
+                        if (captureStartedAt == 0L) captureStartedAt = System.currentTimeMillis()
+                        if (System.currentTimeMillis() - captureStartedAt > 120_000) {
+                            log("撮影待機がタイムアウトしました")
+                            captureStartedAt = 0L
+                            _state.update {
+                                it.copy(
+                                    capturing = false,
+                                    notice = "撮影が完了しませんでした。もう一度シャッターを押してみてください。"
+                                )
                             }
                         }
-                        delay(if (capturing) 100 else 450)
                     }
                     failures = 0
+                    delay(if (_state.value.capturing) 100 else 350)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -381,21 +414,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
-    }
-
-    private fun downloadBufferWithRetry(cam: PentaxCamera, bufno: Int, st: PentaxStatus): ByteArray {
-        val bufferType = 2 + st.jpegQualityHw.coerceIn(0, 3)
-        var lastError: PentaxException? = null
-        val deadline = System.currentTimeMillis() + 8000
-        while (System.currentTimeMillis() < deadline) {
-            try {
-                return cam.downloadBuffer(bufno, bufferType, st.jpegResolution)
-            } catch (e: PentaxException) {
-                lastError = e
-                Thread.sleep(120)
-            }
-        }
-        throw lastError ?: PentaxException("バッファ $bufno を読み出せませんでした")
     }
 
     private fun processImage(bytes: ByteArray): ImageFrame {
@@ -440,44 +458,119 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }
 
+    // ---- アプリのアップデート (GitHub Releases) ----
+
+    fun checkForUpdate(userInitiated: Boolean = false) {
+        if (_state.value.updateChecking || _state.value.updateDownloading) return
+        _state.update { it.copy(updateChecking = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val info = Updater.fetchLatest()
+                val available = Updater.isNewer(info, BuildConfig.BUILD_TIME_MS)
+                log("アップデート確認: 配信 ${Updater.formatTimestamp(info.updatedAtMs)} / このビルド ${Updater.formatTimestamp(BuildConfig.BUILD_TIME_MS)} → ${if (available) "更新あり" else "最新"}")
+                val old = _state.value.updateAvailable
+                val sameAsBefore = old?.updatedAtMs == info.updatedAtMs
+                if (available && !sameAsBefore) {
+                    runCatching { Updater.apkFile(getApplication()).delete() }
+                }
+                _state.update {
+                    it.copy(
+                        updateChecking = false,
+                        updateAvailable = if (available) info else null,
+                        updateDialogOpen = if (available && userInitiated) true else it.updateDialogOpen,
+                        updateReady = if (available && sameAsBefore) it.updateReady else false,
+                    )
+                }
+                if (userInitiated && !available) {
+                    _state.update { it.copy(notice = "このアプリは最新です (v${BuildConfig.VERSION_NAME})") }
+                }
+            } catch (e: Exception) {
+                log("アップデート確認失敗: ${e.message}")
+                _state.update { it.copy(updateChecking = false) }
+                if (userInitiated) {
+                    _state.update { it.copy(notice = "アップデートを確認できませんでした: ${e.message ?: e.javaClass.simpleName}") }
+                }
+            }
+        }
+    }
+
+    fun openUpdateDialog() {
+        if (_state.value.updateAvailable != null) {
+            _state.update { it.copy(updateDialogOpen = true) }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        if (!_state.value.updateDownloading) {
+            _state.update { it.copy(updateDialogOpen = false) }
+        }
+    }
+
+    fun startUpdate() {
+        if (_state.value.updateDownloading) return
+        val info = _state.value.updateAvailable ?: return
+        val existing = Updater.apkFile(getApplication())
+        if (_state.value.updateReady && existing.exists()) {
+            installApk(existing)
+            return
+        }
+        _state.update { it.copy(updateDownloading = true, updateProgress = 0f, notice = null) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val file = Updater.download(getApplication(), info) { p ->
+                    _state.update { it.copy(updateProgress = p) }
+                }
+                log("APK をダウンロードしました (${file.length()} bytes)")
+                _state.update { it.copy(updateDownloading = false, updateProgress = 1f, updateReady = true) }
+                withContext(Dispatchers.Main) { installApk(file) }
+            } catch (e: Exception) {
+                log("APK ダウンロード失敗: ${e.message}")
+                _state.update {
+                    it.copy(
+                        updateDownloading = false,
+                        updateProgress = null,
+                        notice = "ダウンロードに失敗しました: ${e.message ?: e.javaClass.simpleName}",
+                    )
+                }
+            }
+        }
+    }
+
+    fun installUpdate() {
+        val file = Updater.apkFile(getApplication())
+        if (file.exists()) installApk(file)
+    }
+
+    private fun installApk(file: File) {
+        val ctx = getApplication<Application>()
+        try {
+            if (!ctx.packageManager.canRequestPackageInstalls()) {
+                val settings = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${ctx.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ctx.startActivity(settings)
+                _state.update { it.copy(notice = "「この提供元のアプリ」を許可して戻り、もう一度「インストール」を押してください") }
+                return
+            }
+            val uri = FileProvider.getUriForFile(ctx, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(intent)
+            _state.update { it.copy(notice = "インストーラーを開きました。「更新」を押してください") }
+        } catch (e: Exception) {
+            log("インストーラー起動失敗: ${e.message}")
+            _state.update { it.copy(notice = "インストーラーを開けませんでした: ${e.message ?: e.javaClass.simpleName}") }
+        }
+    }
+
     // ---- 表示用 ----
-
-    private fun toCameraInfo(st: PentaxStatus): CameraInfo {
-        val shutter = if (st.setShutter.nom != 0 && st.setShutter.denom != 0) st.setShutter else st.currentShutter
-        val aperture = if (st.setAperture.nom != 0 && st.setAperture.denom != 0) st.setAperture else st.currentAperture
-        val iso = if (st.currentIso > 0) st.currentIso else st.fixedIso
-        val volts = listOf(st.battery1, st.battery2, st.battery3, st.battery4).filter { it in 1..1000 }
-        val avg = if (volts.isNotEmpty()) volts.average() / 100.0 else 0.0
-        return CameraInfo(
-            exposureModeLabel = exposureModeLabel(st.exposureMode),
-            shutterText = shutter.formatShutter(),
-            apertureText = aperture.formatAperture(),
-            isoText = if (iso > 0) "ISO $iso" else "ISO —",
-            batteryVolt = if (avg > 0.5) avg else null,
-            batteryLow = avg in 0.5..1.10,
-            jpegMode = st.imageFormat == 0,
-            bufferCount = Integer.bitCount(st.bufmask and 0xFFFF),
-        )
-    }
-
-    private fun exposureModeLabel(mode: Int): String = when (mode) {
-        0 -> "AUTO"
-        1 -> "P"
-        2 -> "Sv"
-        3 -> "Tv"
-        4 -> "Av"
-        5 -> "TAv"
-        6 -> "M"
-        7 -> "B"
-        8 -> "X"
-        else -> "—"
-    }
 
     fun dismissNotice() {
         _state.update { it.copy(notice = null) }
     }
-
-    fun logsText(): String = _state.value.logs.joinToString("\n")
 
     private fun log(message: String) {
         val t = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date())
@@ -491,8 +584,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         monitorJob?.cancel()
         monitorJob = null
         camera = null
-        bot?.close()
-        bot = null
+        scsiBot?.close()
+        scsiBot = null
+        ptpBot?.close()
+        ptpBot = null
         val conn = connection
         val intf = claimedInterface
         connection = null

@@ -220,6 +220,13 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                 },
             )
             DropdownMenuItem(
+                text = { Text(if (state.updateAvailable != null) "アップデートする" else "アップデートを確認") },
+                onClick = {
+                    menuOpen = false
+                    if (state.updateAvailable != null) vm.openUpdateDialog() else vm.checkForUpdate(true)
+                },
+            )
+            DropdownMenuItem(
                 text = { Text("切断する") },
                 onClick = {
                     menuOpen = false
