@@ -15,3 +15,12 @@ interface TetherCamera {
     fun capture()
     fun poll(onBusy: (Boolean) -> Unit): PollResult
 }
+
+/** 露出モード・シャッター・絞り・ISO・ホワイトバランスをアプリから設定できるカメラ。 */
+interface ExposureControl {
+    fun applyExposureMode(mode: ExposureModeOption): CameraInfo?
+    fun applyShutterSpeed(shutter: Rational): CameraInfo?
+    fun applyAperture(aperture: Rational): CameraInfo?
+    fun applyIso(iso: Int, autoMin: Int, autoMax: Int): CameraInfo?
+    fun applyWhiteBalance(wb: WhiteBalanceOption): CameraInfo?
+}

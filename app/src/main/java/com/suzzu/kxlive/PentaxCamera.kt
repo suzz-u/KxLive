@@ -3,6 +3,15 @@ package com.suzzu.kxlive
 class PentaxException(message: String) : Exception(message)
 
 data class Rational(val nom: Int, val denom: Int) {
+    fun value(): Double = if (denom != 0) nom.toDouble() / denom else 0.0
+
+    fun approxEquals(other: Rational): Boolean {
+        if (denom == 0 || other.denom == 0) return false
+        val a = value()
+        val b = other.value()
+        return kotlin.math.abs(a - b) <= 0.002 * maxOf(kotlin.math.abs(a), kotlin.math.abs(b), 1e-9)
+    }
+
     fun formatShutter(): String {
         if (nom == 0 || denom == 0) return "—"
         if (nom >= denom) {
@@ -41,6 +50,11 @@ data class PentaxStatus(
     val battery4: Int,
     val whiteBalanceMode: Int,
     val flashMode: Int,
+    val maxShutter: Rational = Rational(0, 0),
+    val lensMinAperture: Rational = Rational(0, 0),
+    val lensMaxAperture: Rational = Rational(0, 0),
+    val autoIsoMin: Int = 0,
+    val autoIsoMax: Int = 0,
 )
 
 /**
@@ -62,10 +76,20 @@ class PentaxCamera(
     /** 単三電池 (4 本) で動く機種かどうか。電池残量の推定レンジに使う。 */
     val isAaBattery: Boolean get() = model?.aaBattery ?: false
 
+    /** 露出モードを生の値から GUI 値へ変換する機種かどうか。 */
+    val needExposureModeConversion: Boolean get() = model?.needExposureModeConversion ?: false
+
     private val littleEndian: Boolean get() = model?.littleEndian ?: false
 
     companion object {
         private const val BLOCK_SIZE = 65536
+
+        // 0x18 コマンドのサブコマンド (pkTriggerCord の x18_subcommands_t)
+        private const val X18_EXPOSURE_MODE = 0x01
+        private const val X18_WHITE_BALANCE = 0x10
+        private const val X18_ISO = 0x15
+        private const val X18_SHUTTER = 0x16
+        private const val X18_APERTURE = 0x17
 
         private fun exposureModeConversion(raw: Int): Int = when (raw) {
             1 -> 0 // GREEN (オート)
@@ -149,6 +173,52 @@ class PentaxCamera(
             offset += n
         }
         return out
+    }
+
+    // ---- 露出・ISO 設定 (0x18 コマンド) ----
+
+    fun setExposureMode(option: ExposureModeOption) {
+        val m = model ?: throw PentaxException("カメラが識別されていません")
+        val mode = if (m.needExposureModeConversion) exposureModeConversion(option.pslr) else option.pslr
+        if (mode < 0) throw PentaxException("この露出モードは設定できません (${option.label})")
+        commandX18(true, X18_EXPOSURE_MODE, 1, mode)
+    }
+
+    fun setShutterSpeed(shutter: Rational) {
+        if (shutter.nom <= 0 || shutter.denom <= 0) {
+            throw PentaxException("シャッタースピードの値が不正です")
+        }
+        commandX18(true, X18_SHUTTER, shutter.nom, shutter.denom)
+    }
+
+    fun setAperture(aperture: Rational) {
+        if (aperture.nom <= 0 || aperture.denom <= 0) {
+            throw PentaxException("絞りの値が不正です")
+        }
+        commandX18(false, X18_APERTURE, aperture.nom, aperture.denom, 0)
+    }
+
+    fun setIso(value: Int, autoMin: Int, autoMax: Int) {
+        if (value <= 0) throw PentaxException("ISO の値が不正です")
+        commandX18(true, X18_ISO, value, autoMin.coerceAtLeast(0), autoMax.coerceAtLeast(0))
+    }
+
+    fun setWhiteBalance(mode: Int) {
+        if (mode < 0) throw PentaxException("ホワイトバランスの値が不正です")
+        commandX18(true, X18_WHITE_BALANCE, mode)
+    }
+
+    /**
+     * pkTriggerCord の ipslr_handle_command_x18 と同じ手順。
+     * cmd9Wrap のコマンドは 00-09 でカメラを囲んでから引数を書き、0x18 を実行する。
+     */
+    private fun commandX18(cmd9Wrap: Boolean, subcommand: Int, vararg args: Int) {
+        if (cmd9Wrap) cmd0009(1)
+        writeArgs(*args)
+        command(0x18, subcommand, args.size * 4)
+        val r = getStatus()
+        if (r != 0) throw PentaxException("設定コマンド 0x%02X エラー 0x%02X".format(subcommand, r))
+        if (cmd9Wrap) cmd0009(2)
     }
 
     // ---- ステータス ----

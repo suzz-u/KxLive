@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -115,6 +116,7 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
     var savedBadge by remember { mutableStateOf(false) }
     var showReturnHint by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
+    var showExposurePanel by remember { mutableStateOf(false) }
 
     val image = state.image
     val currentImage by rememberUpdatedState(image)
@@ -263,6 +265,7 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                     savedBadge = savedBadge,
                     pulse = pulse,
                     onToggleGrid = { gridOn = !gridOn },
+                    onOpenExposure = { if (state.canEditExposure) showExposurePanel = true },
                     onShowDetails = { if (image != null) showDetails = true },
                     onBatteryInfo = { vm.announceBattery() },
                     onMenu = { menuOpen = true },
@@ -356,6 +359,14 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                     .align(Alignment.TopEnd),
             ) {
                 DropdownMenuItem(
+                    text = { Text("露出設定") },
+                    enabled = state.canEditExposure,
+                    onClick = {
+                        menuOpen = false
+                        if (state.canEditExposure) showExposurePanel = true
+                    },
+                )
+                DropdownMenuItem(
                     text = { Text("写真の詳細") },
                     enabled = image != null,
                     onClick = {
@@ -393,6 +404,10 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                 )
             }
         }
+    }
+
+    if (showExposurePanel && state.canEditExposure) {
+        ExposureSettingsDialog(state = state, vm = vm, onDismiss = { showExposurePanel = false })
     }
 
     if (showDetails && image != null) {
@@ -631,6 +646,7 @@ private fun MonitorTopOverlay(
     savedBadge: Boolean,
     pulse: Float,
     onToggleGrid: () -> Unit,
+    onOpenExposure: () -> Unit,
     onShowDetails: () -> Unit,
     onBatteryInfo: () -> Unit,
     onMenu: () -> Unit,
@@ -662,6 +678,9 @@ private fun MonitorTopOverlay(
                 }
                 Spacer(Modifier.width(4.dp))
                 BatteryBadge(info, onBatteryInfo)
+                if (state.canEditExposure) {
+                    ExposureSettingsButton(onClick = onOpenExposure)
+                }
                 PhotoDetailsButton(enabled = image != null, onClick = onShowDetails)
                 GridIconButton(gridOn, onToggleGrid)
                 MenuButton(onMenu)
@@ -670,6 +689,9 @@ private fun MonitorTopOverlay(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 CameraIdentity(state, busy, pulse, Modifier.weight(1f))
                 BatteryBadge(info, onBatteryInfo)
+                if (state.canEditExposure) {
+                    ExposureSettingsButton(onClick = onOpenExposure)
+                }
                 PhotoDetailsButton(enabled = image != null, onClick = onShowDetails)
                 GridIconButton(gridOn, onToggleGrid)
                 MenuButton(onMenu)
@@ -768,6 +790,18 @@ private fun BatteryBadge(info: CameraInfo?, onClick: () -> Unit) {
 }
 
 @Composable
+private fun ExposureSettingsButton(onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(40.dp)
+            .semantics { contentDescription = "露出設定" },
+    ) {
+        Icon(Icons.Outlined.Tune, contentDescription = null, tint = KxText)
+    }
+}
+
+@Composable
 private fun PhotoDetailsButton(enabled: Boolean, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
@@ -803,6 +837,10 @@ private fun ExposureBar(info: CameraInfo, modifier: Modifier = Modifier) {
             ExposureCell("絞り", info.apertureText)
             CellDivider()
             ExposureCell("ISO", info.isoText.removePrefix("ISO ").ifEmpty { "—" })
+            ExposureSettings.whiteBalanceLabel(info.whiteBalanceMode)?.let { wb ->
+                CellDivider()
+                ExposureCell("WB", wb)
+            }
             if (!info.jpegMode) {
                 CellDivider()
                 ExposureCell("画質", "RAW", tint = KxAmber)

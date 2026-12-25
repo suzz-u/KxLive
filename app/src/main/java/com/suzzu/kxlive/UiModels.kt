@@ -68,6 +68,16 @@ data class CameraInfo(
     val bufferCount: Int,
     val batteryPercent: Int? = null,
     val hasExposure: Boolean = true,
+    val exposureMode: Int = -1,
+    val shutter: Rational? = null,
+    val aperture: Rational? = null,
+    val isoValue: Int = 0,
+    val whiteBalanceMode: Int = -1,
+    val lensMinAperture: Rational? = null,
+    val lensMaxAperture: Rational? = null,
+    val maxShutter: Rational? = null,
+    val autoIsoMin: Int = 0,
+    val autoIsoMax: Int = 0,
 )
 
 data class ImageFrame(
@@ -108,4 +118,6 @@ data class UiState(
     val updateDownloading: Boolean = false,
     val updateProgress: Float? = null,
     val updateReady: Boolean = false,
+    val canEditExposure: Boolean = false,
+    val exposureApplying: Boolean = false,
 )

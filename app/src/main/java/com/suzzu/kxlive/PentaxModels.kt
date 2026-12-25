@@ -161,6 +161,11 @@ object PentaxModels {
             battery4 = b.battery4,
             whiteBalanceMode = b.whiteBalanceMode,
             flashMode = b.flashMode,
+            maxShutter = b.maxShutter,
+            lensMinAperture = b.lensMinAperture,
+            lensMaxAperture = b.lensMaxAperture,
+            autoIsoMin = b.autoIsoMin,
+            autoIsoMax = b.autoIsoMax,
         )
     }
 
@@ -182,8 +187,13 @@ object PentaxModels {
         var battery2 = 0
         var battery3 = 0
         var battery4 = 0
-        var whiteBalanceMode = 0
+        var whiteBalanceMode = -1
         var flashMode = 0
+        var maxShutter = Rational(0, 0)
+        var lensMinAperture = Rational(0, 0)
+        var lensMaxAperture = Rational(0, 0)
+        var autoIsoMin = 0
+        var autoIsoMax = 0
 
         fun applyCommon(b: ByteArray, shift: Int, le: Boolean) {
             bufmask = u16(b, 0x1E + shift, le)
@@ -192,6 +202,8 @@ object PentaxModels {
             setAperture = Rational(u32(b, 0x3C + shift, le), u32(b, 0x40 + shift, le))
             driveMode = u32(b, 0x5C + shift, le)
             fixedIso = u32(b, 0x68 + shift, le)
+            autoIsoMin = u32(b, 0x6C + shift, le)
+            autoIsoMax = u32(b, 0x70 + shift, le)
             whiteBalanceMode = u32(b, 0x74 + shift, le)
             imageFormat = u32(b, 0x80 + shift, le)
             jpegResolution = u32(b, 0x84 + shift, le)
@@ -200,7 +212,10 @@ object PentaxModels {
             exposureMode = u32(b, 0xB4 + shift, le)
             currentShutter = Rational(u32(b, 0x10C + shift, le), u32(b, 0x110 + shift, le))
             currentAperture = Rational(u32(b, 0x114 + shift, le), u32(b, 0x118 + shift, le))
+            maxShutter = Rational(u32(b, 0x12C + shift, le), u32(b, 0x130 + shift, le))
             currentIso = u32(b, 0x134 + shift, le)
+            lensMinAperture = Rational(u32(b, 0x144 + shift, le), u32(b, 0x148 + shift, le))
+            lensMaxAperture = Rational(u32(b, 0x14C + shift, le), u32(b, 0x150 + shift, le))
             battery1 = u32(b, 0x170 + shift, le)
             battery2 = u32(b, 0x174 + shift, le)
             battery3 = u32(b, 0x180 + shift, le)

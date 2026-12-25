@@ -5,7 +5,7 @@ import kotlin.math.roundToInt
 class PentaxTetherCamera(
     private val cam: PentaxCamera,
     private val log: (String) -> Unit,
-) : TetherCamera {
+) : TetherCamera, ExposureControl {
 
     override var name: String = "PENTAX"
         private set
@@ -24,6 +24,36 @@ class PentaxTetherCamera(
     override fun capture() {
         cam.shutter()
     }
+
+    // ---- 露出・ISO 設定 ----
+
+    override fun applyExposureMode(mode: ExposureModeOption): CameraInfo? {
+        cam.setExposureMode(mode)
+        return refreshInfo()
+    }
+
+    override fun applyShutterSpeed(shutter: Rational): CameraInfo? {
+        cam.setShutterSpeed(shutter)
+        return refreshInfo()
+    }
+
+    override fun applyAperture(aperture: Rational): CameraInfo? {
+        cam.setAperture(aperture)
+        return refreshInfo()
+    }
+
+    override fun applyIso(iso: Int, autoMin: Int, autoMax: Int): CameraInfo? {
+        cam.setIso(iso, autoMin, autoMax)
+        return refreshInfo()
+    }
+
+    override fun applyWhiteBalance(wb: WhiteBalanceOption): CameraInfo? {
+        cam.setWhiteBalance(wb.mode)
+        return refreshInfo()
+    }
+
+    /** 設定コマンドの後にステータスを読み直し、HUD 用の値を最新にする。 */
+    private fun refreshInfo(): CameraInfo = toCameraInfo(cam.fullStatus())
 
     override fun poll(onBusy: (Boolean) -> Unit): PollResult {
         val st = cam.fullStatus()
@@ -74,13 +104,14 @@ class PentaxTetherCamera(
         val shutter = if (st.setShutter.nom != 0 && st.setShutter.denom != 0) st.setShutter else st.currentShutter
         val aperture = if (st.setAperture.nom != 0 && st.setAperture.denom != 0) st.setAperture else st.currentAperture
         val iso = if (st.currentIso > 0) st.currentIso else st.fixedIso
+        val modeGui = if (cam.needExposureModeConversion) st.exposureMode else ExposureSettings.pslrToGui(st.exposureMode)
         // battery_1 は無負荷時、battery_2 は負荷時の電圧 (0.01V 単位)
         val noLoad = st.battery1.takeIf { it in 10..1500 }?.let { it / 100.0 }
         val underLoad = st.battery2.takeIf { it in 10..1500 }?.let { it / 100.0 }
         val volts = underLoad ?: noLoad
         val percent = (noLoad ?: underLoad)?.let { estimateBatteryPercent(it, cam.isAaBattery) }
         return CameraInfo(
-            exposureModeLabel = exposureModeLabel(st.exposureMode),
+            exposureModeLabel = ExposureSettings.exposureModeLabel(modeGui),
             shutterText = shutter.formatShutter(),
             apertureText = aperture.formatAperture(),
             isoText = if (iso > 0) "ISO $iso" else "ISO —",
@@ -89,6 +120,16 @@ class PentaxTetherCamera(
             jpegMode = st.imageFormat == 0,
             bufferCount = Integer.bitCount(st.bufmask and 0xFFFF),
             batteryPercent = percent,
+            exposureMode = modeGui,
+            shutter = shutter.takeIf { it.nom > 0 && it.denom > 0 },
+            aperture = aperture.takeIf { it.nom > 0 && it.denom > 0 },
+            isoValue = iso,
+            whiteBalanceMode = st.whiteBalanceMode,
+            lensMinAperture = st.lensMinAperture.takeIf { it.nom > 0 && it.denom > 0 },
+            lensMaxAperture = st.lensMaxAperture.takeIf { it.nom > 0 && it.denom > 0 },
+            maxShutter = st.maxShutter.takeIf { it.nom > 0 && it.denom > 0 },
+            autoIsoMin = st.autoIsoMin,
+            autoIsoMax = st.autoIsoMax,
         )
     }
 
@@ -104,18 +145,5 @@ class PentaxTetherCamera(
         if (volts < empty - 0.8 || volts > full + 0.8) return null
         val ratio = (volts - empty) / (full - empty)
         return (ratio * 100).roundToInt().coerceIn(0, 100)
-    }
-
-    private fun exposureModeLabel(mode: Int): String = when (mode) {
-        0 -> "AUTO"
-        1 -> "P"
-        2 -> "Sv"
-        3 -> "Tv"
-        4 -> "Av"
-        5 -> "TAv"
-        6 -> "M"
-        7 -> "B"
-        8 -> "X"
-        else -> "—"
     }
 }

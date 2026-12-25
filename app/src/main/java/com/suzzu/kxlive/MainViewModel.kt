@@ -241,6 +241,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         cameraInfo = info,
                         captureCount = 0,
                         notice = null,
+                        canEditExposure = tether is ExposureControl,
+                        exposureApplying = false,
                     )
                 }
             } catch (e: CancellationException) {
@@ -254,6 +256,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         connecting = false,
                         connected = false,
                         cameraInfo = null,
+                        canEditExposure = false,
+                        exposureApplying = false,
                         notice = "接続に失敗しました: ${e.message ?: e.javaClass.simpleName}\n" +
                             if (wasPtp) {
                                 "カメラの USB 接続モード（PC接続 / PTP）と電源を確認して再試行してください。"
@@ -275,6 +279,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 cameraInfo = null,
                 capturing = false,
                 downloading = false,
+                canEditExposure = false,
+                exposureApplying = false,
                 notice = null,
             )
         }
@@ -292,6 +298,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 cameraInfo = null,
                 capturing = false,
                 downloading = false,
+                canEditExposure = false,
+                exposureApplying = false,
                 notice = message,
             )
         }
@@ -332,6 +340,69 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { conn.close() }
         }
         captureStartedAt = 0L
+    }
+
+    // ---- 露出・ISO 設定 ----
+
+    fun setExposureMode(option: ExposureModeOption) =
+        applyExposure("露出モード ${option.label}") { it.applyExposureMode(option) }
+
+    fun setShutterSpeed(shutter: Rational) =
+        applyExposure("シャッター ${shutter.formatShutter()}") { it.applyShutterSpeed(shutter) }
+
+    fun setApertureValue(aperture: Rational) =
+        applyExposure("絞り ${aperture.formatAperture()}") { it.applyAperture(aperture) }
+
+    fun setIsoValue(iso: Int) = applyExposure("ISO $iso") { ctl ->
+        // pkTriggerCord と同じく固定 ISO の設定では自動 ISO 範囲に 0 を渡す
+        ctl.applyIso(iso, 0, 0)
+    }
+
+    fun setWhiteBalance(option: WhiteBalanceOption) =
+        applyExposure("ホワイトバランス ${option.label}") { it.applyWhiteBalance(option) }
+
+    private fun applyExposure(description: String, block: (ExposureControl) -> CameraInfo?) {
+        val s = _state.value
+        if (!s.connected) return
+        if (s.exposureApplying) return
+        val ctl = camera as? ExposureControl
+        if (ctl == null) {
+            _state.update { it.copy(notice = "このカメラは露出設定の変更に対応していません") }
+            return
+        }
+        if (s.capturing || s.downloading) {
+            _state.update { it.copy(notice = "撮影・取り込み中は設定を変更できません") }
+            return
+        }
+        _state.update { it.copy(exposureApplying = true, notice = null) }
+        viewModelScope.launch(cameraDispatcher) {
+            try {
+                if (_state.value.capturing || _state.value.downloading) {
+                    _state.update {
+                        it.copy(exposureApplying = false, notice = "撮影・取り込み中は設定を変更できません")
+                    }
+                    return@launch
+                }
+                val info = block(ctl)
+                log("設定を変更しました: $description")
+                _state.update {
+                    it.copy(
+                        exposureApplying = false,
+                        cameraInfo = info ?: it.cameraInfo,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("設定変更失敗 ($description): ${e.message}")
+                _state.update {
+                    it.copy(
+                        exposureApplying = false,
+                        notice = "設定を変更できませんでした: ${e.message ?: e.javaClass.simpleName}",
+                    )
+                }
+            }
+        }
     }
 
     // ---- 撮影・監視ループ ----
@@ -429,6 +500,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 cameraInfo = null,
                                 capturing = false,
                                 downloading = false,
+                                canEditExposure = false,
+                                exposureApplying = false,
                                 notice = "カメラとの接続が切れました: $msg",
                             )
                         }
