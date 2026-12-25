@@ -336,7 +336,8 @@ class CanonEosCamera(
 
     private fun queueObject(handle: Int, storageId: Int, ofc: Int, size: Int, name: String, direct: Boolean) {
         if (ofc == OFC_CANON_CRW || ofc == OFC_CANON_CRW3 || ofc == OFC_CANON_CR3) {
-            log("RAW 写真のため表示はスキップします (${name.ifEmpty { "handle=0x%X".format(handle) }})")
+            val label = if (name.isNotEmpty()) name else "handle=0x%X".format(handle)
+            log("RAW 写真のため表示はスキップします ($label)")
             return
         }
         objectQueue.addLast(PendingObject(handle, storageId, ofc, size, name, direct))
