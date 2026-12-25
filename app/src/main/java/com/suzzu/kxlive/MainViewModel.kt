@@ -70,6 +70,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _state.update { it.copy(notice = "USB へのアクセスが許可されませんでした。もう一度「接続」を押して許可してください。") }
                     }
                 }
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                    log("USB デバイスが接続されました")
+                    refreshDevices()
+                    val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+                    if (device != null) onUsbAttached(device)
+                }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                     log("USB デバイスが外されました")
                     refreshDevices()
@@ -84,6 +90,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         val filter = IntentFilter().apply {
             addAction(ACTION_USB_PERMISSION)
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
         ContextCompat.registerReceiver(
@@ -110,7 +117,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.connected || _state.value.connecting || _state.value.permissionPending) return
         val target = device ?: _state.value.candidates.firstOrNull { it.canTether }?.device ?: return
         val cand = _state.value.candidates.firstOrNull { it.device.deviceId == target.deviceId } ?: return
-        if (cand.canTether && (cand.isPentaxVendor || cand.isCanonVendor)) {
+        if (cand.canTether) {
             connectTo(target)
         }
     }
@@ -157,7 +164,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 connection = conn
 
                 val tether: TetherCamera = when (cand.kind) {
-                    CameraKind.PENTAX_KX -> {
+                    CameraKind.PENTAX_SCSI -> {
                         val intf = cand.mscInterface
                             ?: throw PentaxException("USB マスストレージのインターフェースが見つかりません")
                         val epIn = cand.mscEpIn ?: throw PentaxException("USB IN エンドポイントが見つかりません")
@@ -184,7 +191,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             .onFailure { log("SCSI INQUIRY 失敗: ${it.message}") }
                         PentaxTetherCamera(PentaxCamera(transport) { msg -> log(msg) }) { msg -> log(msg) }
                     }
-                    CameraKind.CANON_EOS -> {
+                    CameraKind.PTP -> {
                         val intf = cand.ptpInterface
                             ?: throw PentaxException("PTP インターフェースが見つかりません")
                         val epIn = cand.ptpEpIn ?: throw PentaxException("USB IN エンドポイントが見つかりません")
@@ -195,7 +202,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         claimedInterface = intf
                         val transport = PtpUsbBot(conn, epIn, epOut)
                         ptpBot = transport
-                        CanonEosCamera(transport) { msg -> log(msg) }
+                        PtpCamera(transport, device.vendorId) { msg -> log(msg) }
                     }
                     CameraKind.OTHER -> throw PentaxException(
                         if (cand.needsMscForPentax) {
@@ -223,7 +230,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 throw e
             } catch (e: Exception) {
                 log("接続失敗: ${e.message}")
-                val wasCanon = candidateFor(device).kind == CameraKind.CANON_EOS
+                val wasPtp = candidateFor(device).kind == CameraKind.PTP
                 closeCameraQuietly()
                 _state.update {
                     it.copy(
@@ -231,10 +238,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         connected = false,
                         cameraInfo = null,
                         notice = "接続に失敗しました: ${e.message ?: e.javaClass.simpleName}\n" +
-                            if (wasCanon) {
-                                "カメラの「通信設定」が「PC接続」になっているか、電源を入れ直して再試行してください。"
+                            if (wasPtp) {
+                                "カメラの USB 接続モード（PC接続 / PTP）と電源を確認して再試行してください。"
                             } else {
-                                "カメラの「USB接続」が MSC になっているか、電源を入れ直して再試行してください。"
+                                "PENTAX はカメラの「USB接続」を MSC にし、電源を入れ直して再試行してください。"
                             },
                     )
                 }

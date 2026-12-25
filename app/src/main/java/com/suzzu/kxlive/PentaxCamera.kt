@@ -44,8 +44,9 @@ data class PentaxStatus(
 )
 
 /**
- * PENTAX K-x の USB SCSI プロトコル実装。
- * pkTriggerCord の pslr.c / pslr_model.c (K-x 用のオフセット) をそのまま移植したもの。
+ * PENTAX DSLR の USB SCSI プロトコル実装。
+ * pkTriggerCord の pslr.c / pslr_model.c を Kotlin に移植したもの。
+ * 機種ごとのフラグ・ステータス解析は PentaxModels を参照。
  */
 class PentaxCamera(
     private val bot: ScsiBot,
@@ -54,10 +55,13 @@ class PentaxCamera(
     var modelId: Int = 0
         private set
 
+    private var model: PentaxModel? = null
+
+    val modelName: String get() = model?.name ?: "PENTAX"
+
+    private val littleEndian: Boolean get() = model?.littleEndian ?: false
+
     companion object {
-        const val MODEL_KX = 0x12DFE
-        const val MAX_JPEG_STARS = 3
-        private const val STATUS_LEN = 436
         private const val BLOCK_SIZE = 65536
 
         private fun exposureModeConversion(raw: Int): Int = when (raw) {
@@ -82,13 +86,19 @@ class PentaxCamera(
         setMode(1)
         briefStatus()
         val id = identify()
-        if (id != MODEL_KX) {
-            throw PentaxException("未対応のカメラです (ID 0x%x)。このアプリは PENTAX K-x 用です。".format(id))
-        }
+        val m = PentaxModels.byId(id)
+            ?: throw PentaxException("未対応の PENTAX カメラです (ID 0x%x)".format(id))
+        model = m
+        log("カメラ: PENTAX ${m.name} (ID 0x%x)".format(id))
         var st = fullStatus()
-        cmd0009(2)
-        st = fullStatus()
+        if (!m.oldScsiCommand) {
+            cmd0009(2)
+            st = fullStatus()
+        }
         cmd100a(1)
+        if (m.oldScsiCommand) {
+            cmd0005()
+        }
         st = fullStatus()
         log("カメラ初期化完了 (バッファ 0x%04X)".format(st.bufmask and 0xFFFF))
         return st
@@ -141,39 +151,30 @@ class PentaxCamera(
     // ---- ステータス ----
 
     fun fullStatus(): PentaxStatus {
+        val m = model ?: throw PentaxException("カメラが識別されていません")
         command(0x00, 0x08, 0x00)
         val len = getResult()
-        if (len != STATUS_LEN) {
-            throw PentaxException("ステータス長が不正です ($len / 期待値 $STATUS_LEN)")
+        if (len != m.statusBufferSize) {
+            throw PentaxException("ステータス長が不正です ($len / 期待値 ${m.statusBufferSize})")
         }
-        return parseKxStatus(readResult(len))
+        val raw = PentaxModels.parse(m, readResult(len))
+        val st = if (m.needExposureModeConversion) {
+            raw.copy(exposureMode = exposureModeConversion(raw.exposureMode))
+        } else {
+            raw
+        }
+        if (m.bufmaskCommand) {
+            return st.copy(bufmask = getBufferStatus() and 0xFFFF)
+        }
+        return st
     }
 
-    private fun parseKxStatus(buf: ByteArray): PentaxStatus {
-        val hwQuality = u32be(buf, 0x88)
-        val stars = (MAX_JPEG_STARS - hwQuality).coerceIn(0, MAX_JPEG_STARS)
-        return PentaxStatus(
-            bufmask = u16be(buf, 0x1E),
-            exposureMode = exposureModeConversion(u32be(buf, 0xB4)),
-            currentIso = u32be(buf, 0x134),
-            fixedIso = u32be(buf, 0x68),
-            setShutter = Rational(u32be(buf, 0x34), u32be(buf, 0x38)),
-            currentShutter = Rational(u32be(buf, 0x10C), u32be(buf, 0x110)),
-            setAperture = Rational(u32be(buf, 0x3C), u32be(buf, 0x40)),
-            currentAperture = Rational(u32be(buf, 0x114), u32be(buf, 0x118)),
-            jpegQualityHw = hwQuality,
-            jpegStars = stars,
-            jpegResolution = u32be(buf, 0x84),
-            imageFormat = u32be(buf, 0x80),
-            rawFormat = u32be(buf, 0x8C),
-            driveMode = u32be(buf, 0x5C),
-            battery1 = u32be(buf, 0x170),
-            battery2 = u32be(buf, 0x174),
-            battery3 = u32be(buf, 0x180),
-            battery4 = u32be(buf, 0x184),
-            whiteBalanceMode = u32be(buf, 0x74),
-            flashMode = u32be(buf, 0x28),
-        )
+    private fun getBufferStatus(): Int {
+        command(0x02, 0x00, 0x00)
+        val n = getResult()
+        if (n != 8) throw PentaxException("バッファステータスの応答が不正です ($n bytes)")
+        val b = readResult(8)
+        return u32(b, 0, littleEndian)
     }
 
     // ---- バッファ読み出し ----
@@ -215,8 +216,13 @@ class PentaxCamera(
     }
 
     private fun selectBuffer(bufno: Int, bufferType: Int, resolution: Int): Boolean {
-        writeArgs(bufno, bufferType, resolution, 0)
-        command(0x02, 0x01, 0x10)
+        if (model?.oldScsiCommand == true) {
+            writeArgs(bufno, bufferType, resolution)
+            command(0x02, 0x01, 0x0C)
+        } else {
+            writeArgs(bufno, bufferType, resolution, 0)
+            command(0x02, 0x01, 0x10)
+        }
         return getStatus() == 0
     }
 
@@ -227,7 +233,8 @@ class PentaxCamera(
             val n = getResult()
             if (n != 16) throw PentaxException("セグメント情報が不正です ($n bytes)")
             val b = readResult(16)
-            val info = SegmentInfo(u32be(b, 0), u32be(b, 4), u32be(b, 8), u32be(b, 12))
+            val le = littleEndian
+            val info = SegmentInfo(u32(b, 0, le), u32(b, 4, le), u32(b, 8, le), u32(b, 12, le))
             if (info.b != 0) return info
             if (--tries <= 0) throw PentaxException("セグメント情報を取得できませんでした")
             Thread.sleep(100)
@@ -296,7 +303,7 @@ class PentaxCamera(
         val n = getResult()
         if (n != 8) throw PentaxException("カメラ ID の長さが不正です ($n bytes)")
         val b = readResult(8)
-        val id = if ((b[0].toInt() and 0xFF) == 0) u32be(b, 0) else u32le(b, 0)
+        val id = if ((b[0].toInt() and 0xFF) == 0) u32(b, 0, false) else u32(b, 0, true)
         modelId = id
         return id
     }
@@ -322,10 +329,30 @@ class PentaxCamera(
         if (r != 0) throw PentaxException("接続コマンドエラー 0x%02X".format(r))
     }
 
+    private fun cmd0005() {
+        command(0x00, 0x05, 0x00)
+        val n = getResult()
+        if (n != 0xB8) throw PentaxException("コマンド 00-05 の応答が不正です ($n bytes)")
+        readResult(n)
+    }
+
     private fun writeArgs(vararg args: Int) {
         require(args.size in 1..4) { "引数は 1〜4 個" }
+        val le = littleEndian
+        if (model?.oldScsiCommand == true) {
+            // 旧機種は 1 引数ずつ送る
+            for (i in args.indices) {
+                val one = ByteArray(4)
+                put32(one, 0, args[i], le)
+                val cdb = byteArrayOf(
+                    0xF0.toByte(), 0x4F, (i * 4).toByte(), 0x00, 0x04, 0x00, 0x00, 0x00
+                )
+                bot.write(cdb, one)
+            }
+            return
+        }
         val data = ByteArray(args.size * 4)
-        for (i in args.indices) put32be(data, i * 4, args[i])
+        for (i in args.indices) put32(data, i * 4, args[i], le)
         val cdb = byteArrayOf(
             0xF0.toByte(), 0x4F, 0x00, 0x00,
             (args.size * 4).toByte(), 0x00, 0x00, 0x00
@@ -361,7 +388,7 @@ class PentaxCamera(
             if ((s[6].toInt() and 0xFF) == 0x01) {
                 val code = s[7].toInt() and 0xFF
                 if (code != 0) throw PentaxException("コマンドエラー 0x%02X".format(code))
-                return u32le(s, 0)
+                return u32(s, 0, true)
             }
             if (System.currentTimeMillis() > deadline) {
                 throw PentaxException("結果待ちがタイムアウトしました")
@@ -381,7 +408,7 @@ class PentaxCamera(
         val cdb = ByteArray(8)
         cdb[0] = 0xF0.toByte()
         cdb[1] = 0x49
-        put32le(cdb, 4, n)
+        put32(cdb, 4, n, true)
         val data = bot.read(cdb, n)
         if (data.size != n) throw PentaxException("応答データが不足しています (${data.size}/$n bytes)")
         return data
@@ -389,38 +416,32 @@ class PentaxCamera(
 
     // ---- バイト列ユーティリティ ----
 
-    private fun u16be(b: ByteArray, o: Int): Int {
-        if (o < 0 || o + 2 > b.size) return 0
-        return ((b[o].toInt() and 0xFF) shl 8) or (b[o + 1].toInt() and 0xFF)
-    }
-
-    private fun u32be(b: ByteArray, o: Int): Int {
+    private fun u32(b: ByteArray, o: Int, le: Boolean): Int {
         if (o < 0 || o + 4 > b.size) return 0
-        return ((b[o].toInt() and 0xFF) shl 24) or
-            ((b[o + 1].toInt() and 0xFF) shl 16) or
-            ((b[o + 2].toInt() and 0xFF) shl 8) or
-            (b[o + 3].toInt() and 0xFF)
+        return if (le) {
+            (b[o].toInt() and 0xFF) or
+                ((b[o + 1].toInt() and 0xFF) shl 8) or
+                ((b[o + 2].toInt() and 0xFF) shl 16) or
+                ((b[o + 3].toInt() and 0xFF) shl 24)
+        } else {
+            ((b[o].toInt() and 0xFF) shl 24) or
+                ((b[o + 1].toInt() and 0xFF) shl 16) or
+                ((b[o + 2].toInt() and 0xFF) shl 8) or
+                (b[o + 3].toInt() and 0xFF)
+        }
     }
 
-    private fun u32le(b: ByteArray, o: Int): Int {
-        if (o < 0 || o + 4 > b.size) return 0
-        return (b[o].toInt() and 0xFF) or
-            ((b[o + 1].toInt() and 0xFF) shl 8) or
-            ((b[o + 2].toInt() and 0xFF) shl 16) or
-            ((b[o + 3].toInt() and 0xFF) shl 24)
-    }
-
-    private fun put32be(b: ByteArray, o: Int, v: Int) {
-        b[o] = (v ushr 24).toByte()
-        b[o + 1] = (v ushr 16).toByte()
-        b[o + 2] = (v ushr 8).toByte()
-        b[o + 3] = v.toByte()
-    }
-
-    private fun put32le(b: ByteArray, o: Int, v: Int) {
-        b[o] = v.toByte()
-        b[o + 1] = (v ushr 8).toByte()
-        b[o + 2] = (v ushr 16).toByte()
-        b[o + 3] = (v ushr 24).toByte()
+    private fun put32(b: ByteArray, o: Int, v: Int, le: Boolean) {
+        if (le) {
+            b[o] = v.toByte()
+            b[o + 1] = (v ushr 8).toByte()
+            b[o + 2] = (v ushr 16).toByte()
+            b[o + 3] = (v ushr 24).toByte()
+        } else {
+            b[o] = (v ushr 24).toByte()
+            b[o + 1] = (v ushr 16).toByte()
+            b[o + 2] = (v ushr 8).toByte()
+            b[o + 3] = v.toByte()
+        }
     }
 }

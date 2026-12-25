@@ -5,10 +5,15 @@ class PentaxTetherCamera(
     private val log: (String) -> Unit,
 ) : TetherCamera {
 
-    override val name: String = "PENTAX K-x"
+    override var name: String = "PENTAX"
+        private set
     private var failedBufferMask = 0
 
-    override fun open(): CameraInfo? = toCameraInfo(cam.connect())
+    override fun open(): CameraInfo? {
+        val st = cam.connect()
+        name = "PENTAX ${cam.modelName}"
+        return toCameraInfo(st)
+    }
 
     override fun close() {
         cam.disconnect()

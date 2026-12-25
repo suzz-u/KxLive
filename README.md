@@ -1,17 +1,25 @@
-# KxLive — PENTAX K-x / Canon EOS Kiss Digital X USB テザーモニター (Android)
+# KxLive — USB カメラテザーモニター (Android)
 
-PENTAX K-x または Canon EOS Kiss Digital X (EOS 400D / Digital Rebel XTi) を USB で Android 端末につなぎ、
-撮影した写真をすぐに大きな画面で確認するためのアプリです。
+USB でつないだデジタルカメラの写真を、Android 端末ですぐに大きな画面で確認するためのアプリです。
 スマホ／タブレットを外部モニターのように使えます（画面いっぱい表示、ピンチズーム、常時点灯）。
 
-どちらのカメラも USB 経由のライブビューには対応していないため、シャッターを切った直後の写真を取り込んで表示します。
+多くのカメラは USB 経由のライブビューに対応していないため、シャッターを切った直後の写真を取り込んで表示します。
 カメラ本体のシャッターを切った場合も自動で取り込みます。
 取り込んだ写真は端末の `Pictures/KxLive` に JPEG で保存されます。
 
 ## 対応カメラ
 
-- PENTAX K-x（カメラの [USB接続] を **MSC** に設定）
-- Canon EOS Kiss Digital X / EOS 400D / Digital Rebel XTi（カメラの [通信設定] を **PC接続** に設定）
+### PENTAX DSLR（USB マスストレージ / SCSI モード、カメラの [USB接続] を「MSC」に）
+[pkTriggerCord](https://github.com/asalamon74/pktriggercord) が対応している機種のうち、ステータス取得に対応するもの:
+K-x / K-7 / K-5 / K-5II / K-5IIs / K-r / K-3 / K-3II / K-3III / K-1 / K-1 II / K-70 / KP / K-30 / K-50 / K-500 / K-01 /
+K-m / K-2000 / K200D / K10D / K20D / GX10 / GX20 / K-S1 / K-S2 / *ist DS
+
+### PTP カメラ（カメラの USB 接続を「PC接続」または「PTP」に）
+- Canon EOS（EOS Kiss Digital X / EOS 400D / Digital Rebel XTi など EOS リモートレリーズ対応機）
+- Canon PowerShot、Nikon、Sony、FUJIFILM、Olympus / OM SYSTEM、LUMIX など PTP 対応カメラ
+- 汎用 PTP モードでは、カメラのストレージに新しく増えた JPEG を自動で取り込みます。
+  リモートシャッターは標準 InitiateCapture や各社コマンド（Canon PowerShot / Nikon / Sony / Panasonic / Olympus OMD）を順に試します。
+  機種によってはリモートシャッターが使えず、カメラ本体のシャッター撮影のみ自動取り込みになります。
 
 ## 必要なもの
 
@@ -28,7 +36,7 @@ GitHub の [Releases (latest)](https://github.com/suzz-u/KxLive/releases/tag/lat
 
 ## 使い方
 
-1. カメラの USB 接続設定を合わせる（K-x: MSC / Kiss Digital X: PC接続）。
+1. カメラの USB 接続設定を合わせる（PENTAX: MSC / その他: PC接続・PTP）。
 2. USB OTG アダプターでカメラと端末をつなぐ。
 3. アプリを開き、表示されたカメラの「接続」を押して USB アクセスを許可する。
 4. モニター画面で、アプリのシャッターまたはカメラ本体のシャッターを切ると、写真が大きく表示される。
@@ -37,9 +45,10 @@ GitHub の [Releases (latest)](https://github.com/suzz-u/KxLive/releases/tag/lat
 
 ## しくみ
 
-- PENTAX K-x: MSC モードの USB マスストレージ (Bulk-Only Transport) 越しに、ベンダ独自の SCSI コマンド (`0xF0 ...`) で制御します。
-- Canon EOS: Still Image クラス (PTP) の bulk エンドポイントに PTP コンテナを直接送り、Canon EOS 拡張のリモートレリーズと
-  イベント (ObjectAdded / ObjectTransfer) で新しい写真を取り込みます。
+- PENTAX: MSC モードの USB マスストレージ (Bulk-Only Transport) 越しに、ベンダ独自の SCSI コマンド (`0xF0 ...`) で制御します。
+- PTP カメラ: Still Image クラス (PTP) の bulk エンドポイントに PTP コンテナを直接送ります。
+  Canon EOS は EOS 拡張のリモートレリーズとイベントで取り込み、その他のカメラはストレージのファイル一覧を
+  ポーリングして新しい写真を取り込みます。
 - root 不要。Android の `UsbManager` + `bulkTransfer` だけで通信します。
 - プロトコル実装は [pkTriggerCord](https://github.com/asalamon74/pktriggercord) と
   [libgphoto2](https://github.com/gphoto/libgphoto2) の実装を Kotlin に移植したものです。
@@ -53,7 +62,7 @@ GitHub の Releases（タグ `latest`）に `app-debug.apk` を添付します�
 
 ## 既知の制限
 
-- K-x / Kiss Digital X とも USB 経由のライブビューは未対応（撮影後の即時プレビューになります）。
-- カメラの画質が RAW / RAW+ の場合、K-x は JPEG バッファを取得できないことがあります。Canon は RAW ファイルをスキップします。JPEG 設定を推奨します。
-- K-x はテザー中に撮った写真がカメラの SD カードには保存されず、端末側 (`Pictures/KxLive`) に保存されます。
-- 本アプリは PENTAX K-x と Canon EOS Kiss Digital X を対象にしています（他の機種は未確認です）。
+- カメラの画質が RAW / RAW+ の場合、K-x は JPEG バッファを取得できないことがあります。PTP カメラは RAW ファイルをスキップします。JPEG 設定を推奨します。
+- PENTAX のテザー中に撮った写真はカメラの SD カードには保存されず、端末側 (`Pictures/KxLive`) に保存されます。
+- PTP カメラの対応は機種ごとのクセがあり、すべての機種での動作を確認したわけではありません。うまくいかない場合はアプリのログを確認してください。
+- 本アプリは上記の対応カメラを対象にしています（それ以外の機種は未確認です）。

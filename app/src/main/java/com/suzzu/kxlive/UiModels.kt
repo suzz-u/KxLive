@@ -5,7 +5,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 
-enum class CameraKind { PENTAX_KX, CANON_EOS, OTHER }
+enum class CameraKind { PENTAX_SCSI, PTP, OTHER }
 
 data class UsbCandidate(
     val device: UsbDevice,
@@ -22,26 +22,37 @@ data class UsbCandidate(
 ) {
     val canTether: Boolean
         get() = when (kind) {
-            CameraKind.PENTAX_KX -> mscInterface != null && mscEpIn != null && mscEpOut != null
-            CameraKind.CANON_EOS -> ptpInterface != null && ptpEpIn != null && ptpEpOut != null
+            CameraKind.PENTAX_SCSI -> mscInterface != null && mscEpIn != null && mscEpOut != null
+            CameraKind.PTP -> ptpInterface != null && ptpEpIn != null && ptpEpOut != null
             else -> false
         }
 
     val needsMscForPentax: Boolean
-        get() = isPentaxVendor && isPtp && kind != CameraKind.PENTAX_KX
+        get() = isPentaxVendor && isPtp && kind != CameraKind.PENTAX_SCSI
 
     val label: String
         get() = when (kind) {
-            CameraKind.PENTAX_KX -> "PENTAX K-x"
-            CameraKind.CANON_EOS ->
-                if (device.productId == CANON_EOS_KISS_DIGITAL_X_PID) "Canon EOS Kiss Digital X"
-                else "Canon EOS カメラ"
+            CameraKind.PENTAX_SCSI -> "PENTAX カメラ"
+            CameraKind.PTP -> when (device.vendorId) {
+                CANON_VENDOR_ID ->
+                    if (device.productId == CANON_EOS_KISS_DIGITAL_X_PID) "Canon EOS Kiss Digital X"
+                    else "Canon カメラ"
+                0x04B0 -> "Nikon カメラ"
+                0x054C -> "Sony カメラ"
+                0x04CB -> "FUJIFILM カメラ"
+                0x07B4 -> "Olympus カメラ"
+                0x04DA -> "LUMIX カメラ"
+                0x04E8 -> "Samsung カメラ"
+                0x040A -> "Kodak カメラ"
+                0x1A98 -> "Leica カメラ"
+                else -> "カメラ"
+            }
             else -> if (isPentaxVendor) "PENTAX カメラ (PTP)" else "USB デバイス"
         }
 
     val detail: String
         get() {
-            val bus = if (kind == CameraKind.CANON_EOS || needsMscForPentax) "PTP" else "MSC"
+            val bus = if (kind == CameraKind.PTP || needsMscForPentax) "PTP" else "MSC"
             return "$bus · VID %04X PID %04X".format(device.vendorId, device.productId)
         }
 }

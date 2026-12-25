@@ -128,7 +128,7 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
             color = KxText,
         )
         Text(
-            "PENTAX K-x / Canon EOS Kiss Digital X テザーモニター",
+            "USB カメラテザーモニター",
             style = MaterialTheme.typography.titleMedium,
             color = KxTextDim,
         )
@@ -266,7 +266,7 @@ private fun EmptyDeviceCard() {
             Spacer(Modifier.height(10.dp))
             Text("カメラを USB で接続してください", color = KxText, fontWeight = FontWeight.SemiBold)
             Text(
-                "ケーブルを挿すと、ここに PENTAX K-x や Canon EOS Kiss Digital X が表示されます。",
+                "ケーブルを挿すと、ここに接続できるカメラが表示されます。",
                 color = KxTextDim,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -299,12 +299,12 @@ private fun SetupStepsCard() {
         Column(Modifier.padding(16.dp)) {
             Text("カメラ側の設定", color = KxText, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
-            StepRow("1", "PENTAX K-x: MENU →「USB接続」を「MSC」に")
-            StepRow("2", "Canon EOS Kiss Digital X: MENU →「通信設定」を「PC接続」に")
-            StepRow("3", "USB ケーブルを USB OTG アダプター経由でこの端末に接続し、電源を ON にする")
+            StepRow("1", "カメラの USB 接続を「PC接続」または「PTP」に（PENTAX は「MSC」）")
+            StepRow("2", "USB ケーブルを USB OTG アダプター経由でこの端末に接続し、電源を ON にする")
+            StepRow("3", "表示されたカメラの「接続」を押して USB アクセスを許可する")
             Spacer(Modifier.height(10.dp))
             Text(
-                "K-x と Kiss Digital X は USB 経由のライブビューに対応していないため、シャッターを切った直後の写真を大きく表示します。カメラ本体のシャッターでも自動で取り込みます。写真は端末の Pictures/KxLive に保存されます。",
+                "多くのカメラは USB 経由のライブビューに対応していないため、シャッターを切った直後の写真を大きく表示します。カメラ本体のシャッターでも自動で取り込みます。写真は端末の Pictures/KxLive に保存されます。",
                 color = KxTextDim,
                 style = MaterialTheme.typography.bodySmall,
             )

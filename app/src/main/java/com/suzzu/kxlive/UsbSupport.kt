@@ -9,6 +9,19 @@ const val PENTAX_VENDOR_ID = 0x0A17
 const val PENTAX_VENDOR_ID_ALT = 0x0A0C
 const val CANON_VENDOR_ID = 0x04A9
 const val CANON_EOS_KISS_DIGITAL_X_PID = 0x3110
+const val NIKON_VENDOR_ID = 0x04B0
+const val SONY_VENDOR_ID = 0x054C
+const val FUJIFILM_VENDOR_ID = 0x04CB
+const val OLYMPUS_VENDOR_ID = 0x07B4
+const val PANASONIC_VENDOR_ID = 0x04DA
+const val SAMSUNG_VENDOR_ID = 0x04E8
+const val KODAK_VENDOR_ID = 0x040A
+const val LEICA_VENDOR_ID = 0x1A98
+
+private val PTP_CAMERA_VENDORS = setOf(
+    CANON_VENDOR_ID, NIKON_VENDOR_ID, SONY_VENDOR_ID, FUJIFILM_VENDOR_ID, OLYMPUS_VENDOR_ID,
+    PANASONIC_VENDOR_ID, SAMSUNG_VENDOR_ID, KODAK_VENDOR_ID, LEICA_VENDOR_ID,
+)
 
 fun bulkEndpoints(intf: UsbInterface): Pair<UsbEndpoint, UsbEndpoint>? {
     var epIn: UsbEndpoint? = null
@@ -75,8 +88,8 @@ fun candidateFor(device: UsbDevice): UsbCandidate {
     val ptp = findPtpInterface(device)
     val ptpEps = ptp?.let { bulkEndpoints(it) }
     val kind = when {
-        pentax && msc != null && mscEps != null -> CameraKind.PENTAX_KX
-        canon && ptp != null && ptpEps != null -> CameraKind.CANON_EOS
+        pentax && msc != null && mscEps != null -> CameraKind.PENTAX_SCSI
+        !pentax && ptp != null && ptpEps != null && device.vendorId in PTP_CAMERA_VENDORS -> CameraKind.PTP
         else -> CameraKind.OTHER
     }
     return UsbCandidate(
