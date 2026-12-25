@@ -6,6 +6,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.hardware.usb.UsbDevice
@@ -551,6 +553,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun installApk(file: File) {
         val ctx = getApplication<Application>()
         try {
+            if (!isSameSigner(ctx, file)) {
+                log("署名が現在インストールされているアプリと一致しません")
+                _state.update {
+                    it.copy(
+                        notice = "以前のバージョンと署名が異なるため、そのままでは上書きできません。一度アプリをアンインストールしてから、GitHub Releases の APK をインストールしてください（Pictures/KxLive の写真は残ります）。"
+                    )
+                }
+                return
+            }
             if (!ctx.packageManager.canRequestPackageInstalls()) {
                 val settings = Intent(
                     Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -570,6 +581,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: Exception) {
             log("インストーラー起動失敗: ${e.message}")
             _state.update { it.copy(notice = "インストーラーを開けませんでした: ${e.message ?: e.javaClass.simpleName}") }
+        }
+    }
+
+    private fun isSameSigner(context: Context, apk: File): Boolean {
+        return try {
+            val pm = context.packageManager
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                @Suppress("DEPRECATION")
+                PackageManager.GET_SIGNATURES
+            }
+            val installed = signingCerts(pm.getPackageInfo(context.packageName, flags))
+            val archiveInfo = pm.getPackageArchiveInfo(apk.absolutePath, flags) ?: return true
+            val archive = signingCerts(archiveInfo)
+            if (installed.isEmpty() || archive.isEmpty()) return true
+            installed.any { a -> archive.any { b -> a.contentEquals(b) } }
+        } catch (e: Exception) {
+            log("署名確認に失敗: ${e.message}")
+            true
+        }
+    }
+
+    private fun signingCerts(info: PackageInfo): List<ByteArray> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val si = info.signingInfo ?: return emptyList()
+            val list = mutableListOf<ByteArray>()
+            si.apkContentsSigners?.forEach { list.add(it.toByteArray()) }
+            si.signingCertificateHistory?.forEach { list.add(it.toByteArray()) }
+            list
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures?.map { it.toByteArray() } ?: emptyList()
         }
     }
 

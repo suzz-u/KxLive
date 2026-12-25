@@ -4,6 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val fixedKeystore = rootProject.file("signing/kxlive.keystore")
+
 android {
     namespace = "com.suzzu.kxlive"
     compileSdk = 35
@@ -12,20 +14,39 @@ android {
         applicationId = "com.suzzu.kxlive"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
 
         val buildTime = System.currentTimeMillis()
         buildConfigField("long", "BUILD_TIME_MS", "${buildTime}L")
     }
 
+    signingConfigs {
+        if (fixedKeystore.exists()) {
+            create("fixed") {
+                storeFile = fixedKeystore
+                storePassword = "kxlive-signing"
+                keyAlias = "kxlive"
+                keyPassword = "kxlive-signing"
+            }
+        }
+    }
+
     buildTypes {
-        release {
+        getByName("debug") {
+            if (fixedKeystore.exists()) {
+                signingConfig = signingConfigs.getByName("fixed")
+            }
+        }
+        getByName("release") {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (fixedKeystore.exists()) {
+                signingConfig = signingConfigs.getByName("fixed")
+            }
         }
     }
 

@@ -34,6 +34,10 @@ GitHub の [Releases (latest)](https://github.com/suzz-u/KxLive/releases/tag/lat
 アプリ内の「アップデートを確認」（接続画面の下部、またはモニター画面のメニュー）からも GitHub Releases の最新ビルドを
 ダウンロードして更新できます（端末によって「提供元不明のアプリ」の許可が必要です）。
 
+APK はリポジトリ内の固定の署名キー `signing/kxlive.keystore` で署名しています（パスワードはビルド設定内、公開）。
+以前のビルドからインストールしている場合は署名が異なるため、一度アンインストールしてから入れてください
+（`Pictures/KxLive` の写真は残ります）。それ以降のアップデートは上書きインストールできます。
+
 ## 使い方
 
 1. カメラの USB 接続設定を合わせる（PENTAX: MSC / その他: PC接続・PTP）。
@@ -59,7 +63,7 @@ GitHub の [Releases (latest)](https://github.com/suzz-u/KxLive/releases/tag/lat
 
 `main` に push すると `.github/workflows/android.yml` がデバッグ APK をビルドし、
 GitHub の Releases（タグ `latest`）に `app-debug.apk` を添付します。
-デバッグ署名のキーストアは GitHub Actions のキャッシュに保存して使い回しています（キャッシュが消えると再インストールが必要になる場合があります）。
+固定の署名キーストア（`signing/kxlive.keystore`）が無い場合は、ワークフローが一度だけ自動生成してリポジトリにコミットします。
 
 ## 既知の制限
 
