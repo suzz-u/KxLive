@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
@@ -47,14 +48,11 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -279,14 +277,17 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                         .displayCutoutPadding()
                         .padding(top = 12.dp),
                 ) {
-                    Surface(
-                        color = Color(0x99000000),
-                        shape = RoundedCornerShape(50),
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x99000000))
+                            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(50)),
                     ) {
                         Text(
                             "タップで操作バーを表示",
                             color = Color(0xCCFFFFFF),
-                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
@@ -391,46 +392,51 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
     }
 
     if (confirmDisconnect) {
-        AlertDialog(
-            onDismissRequest = { confirmDisconnect = false },
-            shape = RoundedCornerShape(28.dp),
-            containerColor = Color(0xFF17171A),
-            title = {
-                Text(
-                    "モニターを終了しますか？",
-                    color = KxText,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            },
-            text = {
-                Text(
-                    "カメラとの接続を切って接続画面に戻ります。",
-                    color = KxTextDim,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDisconnect = false
-                    vm.disconnect()
-                }) { Text("切断する", color = KxAccent) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDisconnect = false }) { Text("続ける", color = KxText) }
-            },
-        )
+        Dialog(onDismissRequest = { confirmDisconnect = false }) {
+            KxDialogSurface {
+                Column(Modifier.padding(22.dp)) {
+                    Text(
+                        "モニターを終了しますか？",
+                        color = KxText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "カメラとの接続を切って接続画面に戻ります。",
+                        color = KxTextDim,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.weight(1f))
+                        TextButton(
+                            onClick = { confirmDisconnect = false },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        ) {
+                            Text("続ける", color = KxTextDim, fontSize = 14.sp)
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        KxAccentButton(
+                            text = "切断する",
+                            onClick = {
+                                confirmDisconnect = false
+                                vm.disconnect()
+                            },
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun PhotoDetailsDialog(image: ImageFrame, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = Color(0xFF17171A),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+        KxDialogSurface {
             Column(Modifier.padding(22.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -438,26 +444,33 @@ private fun PhotoDetailsDialog(image: ImageFrame, onDismiss: () -> Unit) {
                             "写真の詳細",
                             color = KxText,
                             fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleLarge,
+                            fontSize = 22.sp,
                         )
                         if (image.savedName != null) {
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 image.savedName,
                                 color = KxTextDim,
-                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "閉じる", tint = KxTextDim)
-                    }
+                    KxGlassIconButton(
+                        icon = Icons.Default.Close,
+                        contentDescription = "閉じる",
+                        onClick = onDismiss,
+                        size = 34.dp,
+                        iconSize = 18.dp,
+                        tint = KxTextDim,
+                        backgroundColor = Color(0x14FFFFFF),
+                        borderColor = Color(0x1FFFFFFF),
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 if (image.details.isEmpty()) {
-                    Text("詳細情報はありません", color = KxTextDim, style = MaterialTheme.typography.bodySmall)
+                    Text("詳細情報はありません", color = KxTextDim, fontSize = 13.sp)
                 } else {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         image.details.forEachIndexed { index, detail ->
@@ -471,13 +484,13 @@ private fun PhotoDetailsDialog(image: ImageFrame, onDismiss: () -> Unit) {
                                 Text(
                                     detail.label,
                                     color = KxTextDim,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    fontSize = 12.sp,
                                     modifier = Modifier.weight(0.38f),
                                 )
                                 Text(
                                     detail.value,
                                     color = KxText,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.weight(0.62f),
                                 )
@@ -510,10 +523,10 @@ private fun EmptyViewfinder(state: UiState) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF101012), Color(0xFF050506))))
+            .background(Brush.radialGradient(listOf(Color(0xFF181B24), Color(0xFF06070A))))
     ) {
         Canvas(Modifier.fillMaxSize().padding(28.dp)) {
-            val c = Color.White.copy(alpha = 0.12f)
+            val c = Color.White.copy(alpha = 0.10f)
             val len = 22.dp.toPx()
             val stroke = 1.5.dp.toPx()
             drawLine(c, Offset(0f, 0f), Offset(len, 0f), stroke)
@@ -529,41 +542,52 @@ private fun EmptyViewfinder(state: UiState) {
             Modifier.align(Alignment.Center).padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Box(
+                Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x14FFFFFF))
+                    .border(1.dp, Color(0x1FFFFFFF), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (state.capturing) {
+                    CircularProgressIndicator(Modifier.size(24.dp), color = KxAccent, strokeWidth = 2.5.dp)
+                } else {
+                    Icon(
+                        Icons.Outlined.PhotoCamera,
+                        contentDescription = null,
+                        tint = Color(0xD9FFFFFF),
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(18.dp))
             if (state.capturing) {
-                CircularProgressIndicator(Modifier.size(28.dp), color = KxText, strokeWidth = 2.5.dp)
-                Spacer(Modifier.height(16.dp))
                 Text(
                     "撮影中…",
                     color = KxText,
-                    fontWeight = FontWeight.Medium,
-                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 17.sp,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     "カメラの応答を待っています",
                     color = KxTextDim,
-                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 12.sp,
                 )
             } else {
-                Icon(
-                    Icons.Outlined.PhotoCamera,
-                    contentDescription = null,
-                    tint = Color(0x33FFFFFF),
-                    modifier = Modifier.size(32.dp),
-                )
-                Spacer(Modifier.height(14.dp))
                 Text(
-                    "シャッターを切ると、ここに表示されます",
+                    "シャッターを切ってください",
                     color = KxText,
-                    fontWeight = FontWeight.Medium,
-                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 17.sp,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "アプリのボタン、またはカメラ本体のシャッターから",
                     color = KxTextDim,
-                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 12.sp,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -623,7 +647,7 @@ private fun MonitorTopOverlay(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0xB3000000), Color(0x00000000))))
+            .background(Brush.verticalGradient(listOf(Color(0xD9000000), Color(0x4D000000), Color(0x00000000))))
             .statusBarsPadding()
             .displayCutoutPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -641,25 +665,56 @@ private fun MonitorTopOverlay(
                     Spacer(Modifier.weight(1f))
                 }
                 Spacer(Modifier.width(8.dp))
-                BatteryBadge(info, onBatteryInfo)
-                if (state.canEditExposure) ExposureSettingsButton(onClick = onOpenExposure)
-                MenuButton(onMenu)
+                BatteryPill(info, onBatteryInfo)
+                if (state.canEditExposure) {
+                    KxGlassIconButton(
+                        icon = Icons.Outlined.Tune,
+                        contentDescription = "露出設定",
+                        onClick = onOpenExposure,
+                        size = 40.dp,
+                        iconSize = 19.dp,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                KxGlassIconButton(
+                    icon = Icons.Outlined.MoreVert,
+                    contentDescription = "メニュー",
+                    onClick = onMenu,
+                    size = 40.dp,
+                    iconSize = 21.dp,
+                )
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 CameraIdentity(state, busy, Modifier.weight(1f))
-                BatteryBadge(info, onBatteryInfo)
-                if (state.canEditExposure) ExposureSettingsButton(onClick = onOpenExposure)
-                MenuButton(onMenu)
+                BatteryPill(info, onBatteryInfo)
+                if (state.canEditExposure) {
+                    Spacer(Modifier.width(8.dp))
+                    KxGlassIconButton(
+                        icon = Icons.Outlined.Tune,
+                        contentDescription = "露出設定",
+                        onClick = onOpenExposure,
+                        size = 40.dp,
+                        iconSize = 19.dp,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                KxGlassIconButton(
+                    icon = Icons.Outlined.MoreVert,
+                    contentDescription = "メニュー",
+                    onClick = onMenu,
+                    size = 40.dp,
+                    iconSize = 21.dp,
+                )
             }
             if (info != null && info.hasExposure) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 ExposureSummary(info)
             }
         }
 
         AnimatedVisibility(visible = busy, enter = fadeIn(tween(150)), exit = fadeOut(tween(200))) {
-            Box(Modifier.padding(top = 8.dp)) {
+            Box(Modifier.padding(top = 10.dp)) {
                 BusyPill(state)
             }
         }
@@ -668,7 +723,7 @@ private fun MonitorTopOverlay(
             enter = fadeIn(tween(150)),
             exit = fadeOut(tween(300)),
         ) {
-            Box(Modifier.padding(top = 8.dp)) {
+            Box(Modifier.padding(top = 10.dp)) {
                 SavedBadge()
             }
         }
@@ -684,7 +739,7 @@ private fun CameraIdentity(state: UiState, busy: Boolean, modifier: Modifier = M
                 .clip(CircleShape)
                 .background(if (busy) KxAmber else KxGreen)
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f, fill = false)) {
             Text(
                 state.cameraName ?: "カメラ",
@@ -697,7 +752,8 @@ private fun CameraIdentity(state: UiState, busy: Boolean, modifier: Modifier = M
             Text(
                 if (busy) "取り込み中" else "接続中",
                 color = KxTextDim,
-                style = MaterialTheme.typography.labelSmall,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -706,30 +762,32 @@ private fun CameraIdentity(state: UiState, busy: Boolean, modifier: Modifier = M
 }
 
 @Composable
-private fun BatteryBadge(info: CameraInfo?, onClick: () -> Unit) {
+private fun BatteryPill(info: CameraInfo?, onClick: () -> Unit) {
     if (info == null || (info.batteryPercent == null && info.batteryVolt == null)) return
     val low = info.batteryLow
     val tint = if (low) KxAmber else KxText
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
+            .background(Color(0x73000000))
+            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(50))
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "電池残量の詳細" }
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .semantics { contentDescription = "電池の詳細" }
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             if (low) Icons.Outlined.BatteryAlert else Icons.Outlined.BatteryFull,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(17.dp),
+            modifier = Modifier.size(15.dp),
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(5.dp))
         Text(
             info.batteryPercent?.let { "$it%" } ?: (info.batteryVolt?.let { "%.2fV".format(it) } ?: "—"),
             color = tint,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Medium,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
     }
@@ -750,15 +808,20 @@ private fun ExposureSummary(info: CameraInfo, modifier: Modifier = Modifier) {
     val summary = buildAnnotatedString {
         parts.forEachIndexed { index, part ->
             if (index > 0) {
-                withStyle(SpanStyle(color = Color(0x59FFFFFF))) { append("  ·  ") }
+                withStyle(SpanStyle(color = Color(0x66FFFFFF))) { append("  ·  ") }
             }
-            append(part)
+            if (index == 0) {
+                withStyle(SpanStyle(color = Color(0xFFFF9C95))) { append(part) }
+            } else {
+                append(part)
+            }
         }
     }
-    Surface(
-        color = Color(0x80000000),
-        shape = RoundedCornerShape(50),
-        modifier = modifier,
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0x73000000))
+            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(50)),
     ) {
         Row(
             Modifier
@@ -779,63 +842,43 @@ private fun ExposureSummary(info: CameraInfo, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ExposureSettingsButton(onClick: () -> Unit) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier
-            .size(40.dp)
-            .semantics { contentDescription = "露出設定" },
-    ) {
-        Icon(Icons.Outlined.Tune, contentDescription = null, tint = KxText)
-    }
-}
-
-@Composable
-private fun MenuButton(onMenu: () -> Unit) {
-    IconButton(onClick = onMenu, modifier = Modifier.size(40.dp)) {
-        Icon(Icons.Outlined.MoreVert, contentDescription = "メニュー", tint = KxText)
-    }
-}
-
-@Composable
 private fun BusyPill(state: UiState) {
-    Surface(
-        color = Color(0xE61C1C1F),
-        shape = RoundedCornerShape(50),
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xCC15171D))
+            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircularProgressIndicator(
-                Modifier.size(13.dp),
-                strokeWidth = 1.5.dp,
-                color = KxText,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (state.downloading) "画像を取り込んでいます…" else "撮影中…",
-                color = KxText,
-                style = MaterialTheme.typography.labelMedium,
-            )
-        }
+        CircularProgressIndicator(
+            Modifier.size(13.dp),
+            strokeWidth = 1.5.dp,
+            color = KxText,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (state.downloading) "画像を取り込んでいます…" else "撮影中…",
+            color = KxText,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 
 @Composable
 private fun SavedBadge() {
-    Surface(
-        color = Color(0xE61C1C1F),
-        shape = RoundedCornerShape(50),
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xCC15171D))
+            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(6.dp).background(KxGreen, CircleShape))
-            Spacer(Modifier.width(6.dp))
-            Text("保存しました", color = KxText, style = MaterialTheme.typography.labelSmall)
-        }
+        Box(Modifier.size(6.dp).background(KxGreen, CircleShape))
+        Spacer(Modifier.width(7.dp))
+        Text("保存しました", color = KxText, fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -857,7 +900,7 @@ private fun MonitorBottomDock(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0x00000000), Color(0xC0000000))))
+            .background(Brush.verticalGradient(listOf(Color(0x00000000), Color(0xB3000000), Color(0xF2000000))))
             .navigationBarsPadding()
             .displayCutoutPadding()
             .padding(horizontal = 24.dp, vertical = 14.dp),
@@ -876,18 +919,13 @@ private fun MonitorBottomDock(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (image != null) {
-                    DetailsButton(onClick = onShowDetails)
+                    DetailsPill(onClick = onShowDetails)
                 }
             }
             ShutterButton(busy = busy, onClick = onCapture)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 if (state.captureCount > 0) {
-                    Text(
-                        "${state.captureCount} 枚",
-                        color = Color(0xB3FFFFFF),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
+                    CountPill("${state.captureCount} 枚")
                 }
             }
         }
@@ -923,46 +961,48 @@ private fun MonitorRightDock(
                 onZoomOut = onZoomOut,
                 onZoomReset = onZoomReset,
             )
-            DetailsButton(onClick = onShowDetails)
+            DetailsPill(onClick = onShowDetails)
         }
-        ShutterButton(busy = busy, onClick = onCapture, size = 84.dp)
+        ShutterButton(busy = busy, onClick = onCapture, size = 80.dp)
         if (state.captureCount > 0) {
-            Text(
-                "${state.captureCount} 枚",
-                color = Color(0xB3FFFFFF),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            )
+            CountPill("${state.captureCount} 枚")
         }
     }
 }
 
 @Composable
-private fun DetailsButton(onClick: () -> Unit) {
-    Surface(
-        color = Color(0xB3000000),
-        shape = RoundedCornerShape(50),
+private fun DetailsPill(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0x73000000))
+            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(50))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "写真の詳細" }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = "写真の詳細" }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Icons.Outlined.Info,
-                contentDescription = null,
-                tint = KxText.copy(alpha = 0.85f),
-                modifier = Modifier.size(15.dp),
-            )
-            Spacer(Modifier.width(5.dp))
-            Text(
-                "詳細",
-                color = KxText.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.labelMedium,
-            )
-        }
+        Icon(
+            Icons.Outlined.Info,
+            contentDescription = null,
+            tint = Color(0xD9FFFFFF),
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text("詳細", color = Color(0xD9FFFFFF), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun CountPill(text: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0x73000000))
+            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text(text, color = Color(0xE6FFFFFF), fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -975,29 +1015,27 @@ private fun ZoomControl(
     onZoomReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        color = Color(0xB3000000),
-        shape = RoundedCornerShape(50),
-        modifier = modifier,
-    ) {
-        if (vertical) {
-            Column(
-                Modifier.padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                ZoomButton("+", "ズームイン", enabled = zoom < 5.9f, onClick = onZoomIn)
-                ZoomValue(zoom, onZoomReset)
-                ZoomButton("−", "ズームアウト", enabled = zoom > 1.05f, onClick = onZoomOut)
-            }
-        } else {
-            Row(
-                Modifier.padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ZoomButton("−", "ズームアウト", enabled = zoom > 1.05f, onClick = onZoomOut)
-                ZoomValue(zoom, onZoomReset)
-                ZoomButton("+", "ズームイン", enabled = zoom < 5.9f, onClick = onZoomIn)
-            }
+    val glass = Modifier
+        .clip(RoundedCornerShape(50))
+        .background(Color(0x73000000))
+        .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(50))
+    if (vertical) {
+        Column(
+            modifier = modifier.then(glass).padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ZoomButton("+", "ズームイン", enabled = zoom < 5.9f, onClick = onZoomIn)
+            ZoomValue(zoom, onZoomReset)
+            ZoomButton("−", "ズームアウト", enabled = zoom > 1.05f, onClick = onZoomOut)
+        }
+    } else {
+        Row(
+            modifier = modifier.then(glass).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ZoomButton("−", "ズームアウト", enabled = zoom > 1.05f, onClick = onZoomOut)
+            ZoomValue(zoom, onZoomReset)
+            ZoomButton("+", "ズームイン", enabled = zoom < 5.9f, onClick = onZoomIn)
         }
     }
 }
@@ -1018,7 +1056,7 @@ private fun ZoomValue(zoom: Float, onZoomReset: () -> Unit) {
             "${(zoom * 100).roundToInt()}%",
             color = if (canReset) KxText else Color(0xB3FFFFFF),
             fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }
@@ -1051,7 +1089,7 @@ private fun ShutterButton(
 ) {
     Box(
         modifier = modifier
-            .size(size)
+            .size(size + 12.dp)
             .clip(CircleShape)
             .clickable(enabled = !busy, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "シャッター" },
@@ -1059,8 +1097,13 @@ private fun ShutterButton(
     ) {
         Box(
             Modifier
+                .size(size + 12.dp)
+                .background(Color(0x1FFFFFFF), CircleShape)
+        )
+        Box(
+            Modifier
                 .size(size)
-                .border(3.dp, Color.White.copy(alpha = if (busy) 0.35f else 0.95f), CircleShape)
+                .border(3.dp, Color.White.copy(alpha = if (busy) 0.35f else 0.96f), CircleShape)
         )
         Box(
             Modifier
@@ -1070,7 +1113,7 @@ private fun ShutterButton(
         if (busy) {
             CircularProgressIndicator(
                 Modifier.size(size * 0.30f),
-                color = Color(0xFF0A0A0C),
+                color = Color(0xFF0A0B0F),
                 strokeWidth = 2.5.dp,
             )
         }

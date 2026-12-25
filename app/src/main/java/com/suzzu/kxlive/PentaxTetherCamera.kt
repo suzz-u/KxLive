@@ -1,7 +1,5 @@
 package com.suzzu.kxlive
 
-import kotlin.math.roundToInt
-
 class PentaxTetherCamera(
     private val cam: PentaxCamera,
     private val log: (String) -> Unit,
@@ -105,21 +103,20 @@ class PentaxTetherCamera(
         val aperture = if (st.setAperture.nom != 0 && st.setAperture.denom != 0) st.setAperture else st.currentAperture
         val iso = if (st.currentIso > 0) st.currentIso else st.fixedIso
         val modeGui = if (cam.needExposureModeConversion) st.exposureMode else ExposureSettings.pslrToGui(st.exposureMode)
-        // battery_1 は無負荷時、battery_2 は負荷時の電圧 (0.01V 単位)
+        // battery_1 は無負荷時、battery_2 は負荷時の電圧 (0.01V 単位)。
+        // PENTAX は残量そのものを返さないため、推定はせず電圧だけを表示する。
         val noLoad = st.battery1.takeIf { it in 10..1500 }?.let { it / 100.0 }
         val underLoad = st.battery2.takeIf { it in 10..1500 }?.let { it / 100.0 }
         val volts = underLoad ?: noLoad
-        val percent = (noLoad ?: underLoad)?.let { estimateBatteryPercent(it, cam.isAaBattery) }
         return CameraInfo(
             exposureModeLabel = ExposureSettings.exposureModeLabel(modeGui),
             shutterText = shutter.formatShutter(),
             apertureText = aperture.formatAperture(),
             isoText = if (iso > 0) "ISO $iso" else "ISO —",
             batteryVolt = volts,
-            batteryLow = percent?.let { it <= 15 } ?: false,
+            batteryLow = false,
             jpegMode = st.imageFormat == 0,
             bufferCount = Integer.bitCount(st.bufmask and 0xFFFF),
-            batteryPercent = percent,
             exposureMode = modeGui,
             shutter = shutter.takeIf { it.nom > 0 && it.denom > 0 },
             aperture = aperture.takeIf { it.nom > 0 && it.denom > 0 },
@@ -131,19 +128,5 @@ class PentaxTetherCamera(
             autoIsoMin = st.autoIsoMin,
             autoIsoMax = st.autoIsoMax,
         )
-    }
-
-    /**
-     * 電圧から電池残量 (%) を推定する。PENTAX は残量そのものは返さないため目安。
-     * 単三 4 本の機種は 4.2V〜6.2V、リチウムイオンパックは 6.7V〜8.4V を 0〜100% に対応させる。
-     */
-    private fun estimateBatteryPercent(volts: Double, aaModel: Boolean): Int? {
-        if (volts <= 0.5 || volts > 12.0) return null
-        val useAa = if (aaModel) volts < 7.0 else volts < 6.2
-        val empty = if (useAa) 4.2 else 6.7
-        val full = if (useAa) 6.2 else 8.4
-        if (volts < empty - 0.8 || volts > full + 0.8) return null
-        val ratio = (volts - empty) / (full - empty)
-        return (ratio * 100).roundToInt().coerceIn(0, 100)
     }
 }

@@ -717,11 +717,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val pct = info.batteryPercent
         val volt = info.batteryVolt
         if (pct == null && volt == null) return
-        val parts = mutableListOf<String>()
-        if (pct != null) parts.add(if (volt != null) "$pct%（推定）" else "$pct%")
-        if (volt != null) parts.add("%.2fV".format(volt))
-        val level = if (info.batteryLow) "残りわずか" else "正常"
-        _state.update { it.copy(notice = "カメラの電池: ${parts.joinToString(" / ")}（$level）") }
+        val value = when {
+            pct != null -> "$pct%"
+            volt != null -> "%.2fV".format(volt)
+            else -> return
+        }
+        val suffix = if (info.batteryLow) "（残りわずか）" else ""
+        _state.update { it.copy(notice = "カメラの電池: $value$suffix") }
     }
 
     fun dismissNotice() {

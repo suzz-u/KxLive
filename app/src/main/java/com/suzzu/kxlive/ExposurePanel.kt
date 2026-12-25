@@ -22,10 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,10 +30,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 
 /**
@@ -84,27 +84,31 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
     val wbSelected = ExposureSettings.whiteBalanceModes.indexOfFirst { it.mode == info.whiteBalanceMode }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = Color(0xFF17171A),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+        KxDialogSurface {
             Column(Modifier.padding(22.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "露出設定",
                         color = KxText,
                         fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge,
+                        fontSize = 22.sp,
                         modifier = Modifier.weight(1f),
                     )
                     if (state.exposureApplying) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 1.5.dp, color = KxTextDim)
                         Spacer(Modifier.width(10.dp))
                     }
-                    IconButton(onClick = onDismiss, enabled = !state.exposureApplying) {
-                        Icon(Icons.Default.Close, contentDescription = "閉じる", tint = KxTextDim)
-                    }
+                    KxGlassIconButton(
+                        icon = Icons.Default.Close,
+                        contentDescription = "閉じる",
+                        onClick = onDismiss,
+                        enabled = !state.exposureApplying,
+                        size = 34.dp,
+                        iconSize = 18.dp,
+                        tint = KxTextDim,
+                        backgroundColor = Color(0x14FFFFFF),
+                        borderColor = Color(0x1FFFFFFF),
+                    )
                 }
                 Spacer(Modifier.height(4.dp))
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -148,10 +152,10 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                             onSelect = { index -> vm.setWhiteBalance(ExposureSettings.whiteBalanceModes[index]) },
                         )
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(20.dp))
                     Text(
                         "カメラ本体の設定が優先される場合があります",
-                        color = KxTextDim,
+                        color = KxTextFaint,
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -166,7 +170,9 @@ private fun SettingSection(title: String, content: @Composable () -> Unit) {
         Text(
             title,
             color = KxTextDim,
-            style = MaterialTheme.typography.labelMedium,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.4.sp,
         )
         Spacer(Modifier.height(8.dp))
         content()
@@ -204,14 +210,15 @@ private fun OptionRow(
 
 @Composable
 private fun SettingChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val background = when {
-        selected -> Color.White
-        enabled -> Color(0xFF232327)
-        else -> Color(0xFF1B1B1E)
+    val shape = RoundedCornerShape(13.dp)
+    val background: Brush = when {
+        selected -> Brush.verticalGradient(listOf(Color(0xFFFF6F64), Color(0xFFE33B33)))
+        enabled -> SolidColor(Color(0xFF23252E))
+        else -> SolidColor(Color(0xFF1A1B21))
     }
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
+            .clip(shape)
             .background(background)
             .clickable(enabled = enabled && !selected, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -220,12 +227,12 @@ private fun SettingChip(label: String, selected: Boolean, enabled: Boolean, onCl
         Text(
             label,
             color = when {
-                selected -> Color(0xFF0A0A0C)
-                enabled -> KxText.copy(alpha = 0.9f)
-                else -> KxText.copy(alpha = 0.35f)
+                selected -> Color.White
+                enabled -> Color(0xFFE9EAF0)
+                else -> KxTextFaint
             },
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
         )
     }
