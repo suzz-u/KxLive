@@ -15,6 +15,7 @@ data class PentaxModel(
     val jpegResolutions: IntArray,
     val parser: PentaxParser,
     val aaBattery: Boolean = false,
+    val focusStatus: Boolean = true,
 )
 
 /**
@@ -23,7 +24,7 @@ data class PentaxModel(
  */
 object PentaxModels {
     private val MODELS = listOf(
-        PentaxModel(0x12aa2, "*ist DS", true, true, false, false, false, 264, 3, intArrayOf(6, 4, 2), PentaxParser.ISTDS, aaBattery = true),
+        PentaxModel(0x12aa2, "*ist DS", true, true, false, false, false, 264, 3, intArrayOf(6, 4, 2), PentaxParser.ISTDS, aaBattery = true, focusStatus = false),
         PentaxModel(0x12cd2, "K20D", false, true, false, false, false, 412, 4, intArrayOf(14, 10, 6, 2), PentaxParser.K20D),
         PentaxModel(0x12c1e, "K10D", false, true, false, false, false, 392, 3, intArrayOf(10, 6, 2), PentaxParser.K10D),
         PentaxModel(0x12c20, "GX10", false, true, false, false, false, 392, 3, intArrayOf(10, 6, 2), PentaxParser.K10D),
@@ -76,6 +77,8 @@ object PentaxModels {
                 b.currentShutter = Rational(u32(buf, 0xF4, false), u32(buf, 0xF8, false))
                 b.currentAperture = Rational(u32(buf, 0xFC, false), u32(buf, 0x100, false))
                 b.currentIso = u32(buf, 0x11C, false)
+                b.lightMeterFlags = u32(buf, 0x124, false)
+                b.focusedAfPoint = u32(buf, 0x150, false)
             }
             PentaxParser.K20D -> {
                 b.bufmask = u16(buf, 0x16, false)
@@ -90,6 +93,8 @@ object PentaxModels {
                 b.currentShutter = Rational(u32(buf, 0x108, false), u32(buf, 0x10C, false))
                 b.currentAperture = Rational(u32(buf, 0x110, false), u32(buf, 0x114, false))
                 b.currentIso = u32(buf, 0x130, false)
+                b.lightMeterFlags = u32(buf, 0x138, false)
+                b.focusedAfPoint = u32(buf, 0x160, false)
             }
             PentaxParser.K200D -> {
                 b.bufmask = u16(buf, 0x16, false)
@@ -105,6 +110,8 @@ object PentaxModels {
                 b.exposureMode = u32(buf, 0xAC, false)
                 b.driveMode = u32(buf, 0xCC, false)
                 b.currentShutter = Rational(u32(buf, 0x104, false), u32(buf, 0x108, false))
+                b.lightMeterFlags = u32(buf, 0x124, false)
+                b.focusedAfPoint = u32(buf, 0x150, false)
             }
             PentaxParser.COMMON -> b.applyCommon(buf, 0, model.littleEndian)
             PentaxParser.KM -> b.applyCommon(buf, -4, false)
@@ -126,6 +133,8 @@ object PentaxModels {
                 b.battery2 = u32(buf, 0x178, true)
                 b.battery3 = 0
                 b.battery4 = 0
+                b.lightMeterFlags = u32(buf, 0x140, true)
+                b.focusedAfPoint = u32(buf, 0x16C, true)
             }
             PentaxParser.K70 -> {
                 b.applyCommon(buf, 0, true)
@@ -137,6 +146,8 @@ object PentaxModels {
                 b.battery2 = u32(buf, 0x178, true)
                 b.battery3 = 0
                 b.battery4 = 0
+                b.lightMeterFlags = u32(buf, 0x140, true)
+                b.focusedAfPoint = u32(buf, 0x16C, true)
             }
         }
         val stars = (model.maxJpegStars - b.jpegQualityHw).coerceIn(0, model.maxJpegStars)
@@ -166,6 +177,9 @@ object PentaxModels {
             lensMaxAperture = b.lensMaxAperture,
             autoIsoMin = b.autoIsoMin,
             autoIsoMax = b.autoIsoMax,
+            lightMeterFlags = b.lightMeterFlags,
+            focusedAfPoint = b.focusedAfPoint,
+            focusStatusSupported = model.focusStatus,
         )
     }
 
@@ -194,6 +208,8 @@ object PentaxModels {
         var lensMaxAperture = Rational(0, 0)
         var autoIsoMin = 0
         var autoIsoMax = 0
+        var lightMeterFlags = 0
+        var focusedAfPoint = 0
 
         fun applyCommon(b: ByteArray, shift: Int, le: Boolean) {
             bufmask = u16(b, 0x1E + shift, le)
@@ -216,6 +232,8 @@ object PentaxModels {
             currentIso = u32(b, 0x134 + shift, le)
             lensMinAperture = Rational(u32(b, 0x144 + shift, le), u32(b, 0x148 + shift, le))
             lensMaxAperture = Rational(u32(b, 0x14C + shift, le), u32(b, 0x150 + shift, le))
+            lightMeterFlags = u32(b, 0x13C + shift, le)
+            focusedAfPoint = u32(b, 0x168 + shift, le)
             battery1 = u32(b, 0x170 + shift, le)
             battery2 = u32(b, 0x174 + shift, le)
             battery3 = u32(b, 0x180 + shift, le)

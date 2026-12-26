@@ -327,6 +327,19 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                         onCapture = onShutter,
                         modifier = Modifier.align(Alignment.BottomEnd),
                     )
+                    if (state.canShootControl) {
+                        ShootingControlsRow(
+                            state = state,
+                            onAfHalf = { vm.pressAfHalf() },
+                            onToggleAeLock = { vm.toggleAeLock() },
+                            onGreen = { vm.pressGreenButton() },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .navigationBarsPadding()
+                                .displayCutoutPadding()
+                                .padding(end = 104.dp, bottom = 22.dp),
+                        )
+                    }
                 } else {
                     MonitorBottomDock(
                         state = state,
@@ -338,6 +351,9 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                         onZoomReset = { zoom = 1f; offset = Offset.Zero },
                         onShowDetails = { showDetails = true },
                         onOpenTimer = { showTimerDialog = true },
+                        onAfHalf = { vm.pressAfHalf() },
+                        onToggleAeLock = { vm.toggleAeLock() },
+                        onGreen = { vm.pressGreenButton() },
                         onCapture = onShutter,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
@@ -730,6 +746,24 @@ private fun MonitorTopOverlay(
             }
         }
         AnimatedVisibility(
+            visible = state.focusState != FocusState.IDLE,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(200)),
+        ) {
+            Box(Modifier.padding(top = 10.dp)) {
+                FocusStatusPill(state.focusState)
+            }
+        }
+        AnimatedVisibility(
+            visible = state.aeLocked,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(200)),
+        ) {
+            Box(Modifier.padding(top = 10.dp)) {
+                AeLockBadge()
+            }
+        }
+        AnimatedVisibility(
             visible = state.intervalRunning,
             enter = fadeIn(tween(150)),
             exit = fadeOut(tween(200)),
@@ -1061,6 +1095,150 @@ private fun MonitorMenuDivider() {
     }
 }
 
+// ---- AF (半押し)・AE ロック・グリーンボタン ----
+
+@Composable
+private fun ShootingControlsRow(
+    state: UiState,
+    onAfHalf: () -> Unit,
+    onToggleAeLock: () -> Unit,
+    onGreen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val enabled = !state.shootControlBusy && !state.capturing && !state.downloading &&
+        !state.intervalRunning
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ShootingControlButton(
+            label = "AF（半押し）",
+            active = state.focusState == FocusState.FOCUSING,
+            enabled = enabled,
+            onClick = onAfHalf,
+        )
+        ShootingControlButton(
+            label = if (state.aeLocked) "AEロック中" else "AEロック",
+            active = state.aeLocked,
+            enabled = enabled,
+            onClick = onToggleAeLock,
+        )
+        ShootingControlButton(
+            label = "グリーン",
+            active = false,
+            enabled = enabled,
+            onClick = onGreen,
+        )
+    }
+}
+
+@Composable
+private fun ShootingControlButton(
+    label: String,
+    active: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val background = when {
+        active -> if (enabled) KxAccent else KxAccentSoft
+        else -> Color(0x14FFFFFF)
+    }
+    val textColor = when {
+        active -> if (enabled) KxAccentInk else KxTextDim
+        enabled -> KxText
+        else -> KxTextFaint
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(11.dp))
+            .background(background)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = textColor,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun FocusStatusPill(focusState: FocusState) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xE6161A21))
+            .border(1.dp, KxStroke, RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        when (focusState) {
+            FocusState.FOCUSING -> {
+                CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp, color = KxAccent)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "AF 半押し中…",
+                    color = KxText,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            FocusState.FOCUSED -> {
+                Box(Modifier.size(6.dp).background(KxGreen, CircleShape))
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    "ピント合焦",
+                    color = KxGreen,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            FocusState.NOT_FOCUSED -> {
+                Box(Modifier.size(6.dp).background(KxAmber, CircleShape))
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    "ピント未合焦",
+                    color = KxAmber,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            FocusState.IDLE -> Unit
+        }
+    }
+}
+
+@Composable
+private fun AeLockBadge() {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xE6161A21))
+            .border(1.dp, KxStroke, RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(6.dp).background(KxAccent, CircleShape))
+        Spacer(Modifier.width(7.dp))
+        Text(
+            "AE ロック中",
+            color = KxText,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
 // ---- 操作ドック ----
 
 @Composable
@@ -1074,6 +1252,9 @@ private fun MonitorBottomDock(
     onZoomReset: () -> Unit,
     onShowDetails: () -> Unit,
     onOpenTimer: () -> Unit,
+    onAfHalf: () -> Unit,
+    onToggleAeLock: () -> Unit,
+    onGreen: () -> Unit,
     onCapture: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1100,6 +1281,15 @@ private fun MonitorBottomDock(
                     onZoomReset = onZoomReset,
                 )
             }
+        }
+        if (state.canShootControl) {
+            ShootingControlsRow(
+                state = state,
+                onAfHalf = onAfHalf,
+                onToggleAeLock = onToggleAeLock,
+                onGreen = onGreen,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            )
         }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),

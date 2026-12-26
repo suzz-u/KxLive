@@ -250,6 +250,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         intervalRunning = false,
                         intervalRemaining = 0,
                         intervalNextIn = 0,
+                        canShootControl = tether is ShootingControl,
+                        shootControlBusy = false,
+                        focusState = FocusState.IDLE,
+                        aeLocked = false,
                     )
                 }
             } catch (e: CancellationException) {
@@ -265,6 +269,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         cameraInfo = null,
                         canEditExposure = false,
                         exposureApplying = false,
+                        canShootControl = false,
+                        shootControlBusy = false,
+                        focusState = FocusState.IDLE,
+                        aeLocked = false,
                         notice = "接続に失敗しました: ${e.message ?: e.javaClass.simpleName}\n" +
                             if (wasPtp) {
                                 "カメラの USB 接続モード（PC接続 / PTP）と電源を確認して再試行してください。"
@@ -293,6 +301,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 intervalRunning = false,
                 intervalRemaining = 0,
                 intervalNextIn = 0,
+                canShootControl = false,
+                shootControlBusy = false,
+                focusState = FocusState.IDLE,
+                aeLocked = false,
                 notice = null,
             )
         }
@@ -317,6 +329,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 intervalRunning = false,
                 intervalRemaining = 0,
                 intervalNextIn = 0,
+                canShootControl = false,
+                shootControlBusy = false,
+                focusState = FocusState.IDLE,
+                aeLocked = false,
                 notice = message,
             )
         }
@@ -416,6 +432,132 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         exposureApplying = false,
                         notice = "設定を変更できませんでした: ${e.message ?: e.javaClass.simpleName}",
+                    )
+                }
+            }
+        }
+    }
+
+    // ---- AF (半押し)・AE ロック・グリーンボタン ----
+
+    /** AF (シャッター半押し)。実行中は focusState を FOCUSING にして HUD に出す。 */
+    fun pressAfHalf() {
+        val s = _state.value
+        if (!s.connected || s.shootControlBusy) return
+        if (s.capturing || s.downloading || s.intervalRunning) return
+        val ctl = camera as? ShootingControl
+        if (ctl == null) {
+            _state.update { it.copy(notice = "このカメラはピント合わせに対応していません") }
+            return
+        }
+        _state.update {
+            it.copy(shootControlBusy = true, focusState = FocusState.FOCUSING, notice = null)
+        }
+        log("AF 半押し")
+        viewModelScope.launch(cameraDispatcher) {
+            try {
+                val info = ctl.halfPressFocus()
+                val detected = info?.focusDetected
+                val next = when (detected) {
+                    true -> FocusState.FOCUSED
+                    false -> FocusState.NOT_FOCUSED
+                    null -> FocusState.IDLE
+                }
+                log(
+                    when (detected) {
+                        true -> "ピント合焦"
+                        false -> "ピント未合焦"
+                        null -> "AF 完了"
+                    }
+                )
+                _state.update {
+                    it.copy(
+                        shootControlBusy = false,
+                        focusState = next,
+                        cameraInfo = info ?: it.cameraInfo,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("AF 失敗: ${e.message}")
+                _state.update {
+                    it.copy(
+                        shootControlBusy = false,
+                        focusState = FocusState.IDLE,
+                        notice = "ピント合わせに失敗しました: ${e.message ?: e.javaClass.simpleName}",
+                    )
+                }
+            }
+        }
+    }
+
+    /** AE ロックの切り替え。 */
+    fun toggleAeLock() {
+        val s = _state.value
+        if (!s.connected || s.shootControlBusy) return
+        if (s.capturing || s.downloading || s.intervalRunning) return
+        val ctl = camera as? ShootingControl
+        if (ctl == null) {
+            _state.update { it.copy(notice = "このカメラは AE ロックに対応していません") }
+            return
+        }
+        val lock = !s.aeLocked
+        _state.update { it.copy(shootControlBusy = true, notice = null) }
+        viewModelScope.launch(cameraDispatcher) {
+            try {
+                val info = ctl.applyAeLock(lock)
+                log(if (lock) "AE ロックしました" else "AE ロックを解除しました")
+                _state.update {
+                    it.copy(
+                        shootControlBusy = false,
+                        aeLocked = lock,
+                        cameraInfo = info ?: it.cameraInfo,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("AE ロック失敗: ${e.message}")
+                _state.update {
+                    it.copy(
+                        shootControlBusy = false,
+                        notice = "AE ロックを変更できませんでした: ${e.message ?: e.javaClass.simpleName}",
+                    )
+                }
+            }
+        }
+    }
+
+    /** グリーンボタン。 */
+    fun pressGreenButton() {
+        val s = _state.value
+        if (!s.connected || s.shootControlBusy) return
+        if (s.capturing || s.downloading || s.intervalRunning) return
+        val ctl = camera as? ShootingControl
+        if (ctl == null) {
+            _state.update { it.copy(notice = "このカメラはグリーンボタンに対応していません") }
+            return
+        }
+        _state.update { it.copy(shootControlBusy = true, notice = null) }
+        viewModelScope.launch(cameraDispatcher) {
+            try {
+                val info = ctl.pressGreenButton()
+                log("グリーンボタンを押しました")
+                _state.update {
+                    it.copy(
+                        shootControlBusy = false,
+                        cameraInfo = info ?: it.cameraInfo,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("グリーンボタン失敗: ${e.message}")
+                _state.update {
+                    it.copy(
+                        shootControlBusy = false,
+                        notice = "グリーンボタンを押せませんでした: ${e.message ?: e.javaClass.simpleName}",
                     )
                 }
             }
@@ -553,7 +695,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun capture() {
         val s = _state.value
         if (!s.connected || s.capturing || s.downloading) return
-        _state.update { it.copy(capturing = true, notice = null) }
+        _state.update { it.copy(capturing = true, notice = null, focusState = FocusState.IDLE) }
         viewModelScope.launch(cameraDispatcher) {
             val cam = camera
             if (cam == null) {
@@ -650,6 +792,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 intervalRunning = false,
                                 intervalRemaining = 0,
                                 intervalNextIn = 0,
+                                canShootControl = false,
+                                shootControlBusy = false,
+                                focusState = FocusState.IDLE,
+                                aeLocked = false,
                                 notice = "カメラとの接続が切れました: $msg",
                             )
                         }

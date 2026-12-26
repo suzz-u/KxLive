@@ -3,7 +3,7 @@ package com.suzzu.kxlive
 class PentaxTetherCamera(
     private val cam: PentaxCamera,
     private val log: (String) -> Unit,
-) : TetherCamera, ExposureControl {
+) : TetherCamera, ExposureControl, ShootingControl {
 
     override var name: String = "PENTAX"
         private set
@@ -47,6 +47,30 @@ class PentaxTetherCamera(
 
     override fun applyWhiteBalance(wb: WhiteBalanceOption): CameraInfo? {
         cam.setWhiteBalance(wb.mode)
+        return refreshInfo()
+    }
+
+    // ---- AF (半押し)・AE ロック・グリーンボタン ----
+
+    override fun halfPressFocus(): CameraInfo? {
+        cam.focusHalfPress()
+        // カメラが合焦するまで少し待ちながら状態を確認する
+        var info = refreshInfo()
+        val deadline = System.currentTimeMillis() + 2500
+        while (info.focusDetected == false && System.currentTimeMillis() < deadline) {
+            Thread.sleep(200)
+            info = refreshInfo()
+        }
+        return info
+    }
+
+    override fun applyAeLock(locked: Boolean): CameraInfo? {
+        cam.setAeLock(locked)
+        return refreshInfo()
+    }
+
+    override fun pressGreenButton(): CameraInfo? {
+        cam.greenButton()
         return refreshInfo()
     }
 
@@ -127,6 +151,7 @@ class PentaxTetherCamera(
             maxShutter = st.maxShutter.takeIf { it.nom > 0 && it.denom > 0 },
             autoIsoMin = st.autoIsoMin,
             autoIsoMax = st.autoIsoMax,
+            focusDetected = if (st.focusStatusSupported) st.focusedAfPoint != 0 else null,
         )
     }
 }

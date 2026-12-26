@@ -7,6 +7,9 @@ import android.hardware.usb.UsbInterface
 
 enum class CameraKind { PENTAX_SCSI, PTP, OTHER }
 
+/** AF (半押し) の状態。HUD の表示に使う。 */
+enum class FocusState { IDLE, FOCUSING, FOCUSED, NOT_FOCUSED }
+
 data class UsbCandidate(
     val device: UsbDevice,
     val kind: CameraKind,
@@ -78,6 +81,8 @@ data class CameraInfo(
     val maxShutter: Rational? = null,
     val autoIsoMin: Int = 0,
     val autoIsoMax: Int = 0,
+    /** true = 合焦, false = 未合焦, null = このカメラでは合焦状態を取得できない。 */
+    val focusDetected: Boolean? = null,
 )
 
 data class ImageFrame(
@@ -127,4 +132,8 @@ data class UiState(
     val intervalRunning: Boolean = false,
     val intervalRemaining: Int = 0,
     val intervalNextIn: Int = 0,
+    val canShootControl: Boolean = false,
+    val shootControlBusy: Boolean = false,
+    val focusState: FocusState = FocusState.IDLE,
+    val aeLocked: Boolean = false,
 )

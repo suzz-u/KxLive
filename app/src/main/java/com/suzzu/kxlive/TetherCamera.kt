@@ -24,3 +24,10 @@ interface ExposureControl {
     fun applyIso(iso: Int, autoMin: Int, autoMax: Int): CameraInfo?
     fun applyWhiteBalance(wb: WhiteBalanceOption): CameraInfo?
 }
+
+/** AF (シャッター半押し)・AE ロック・グリーンボタンをアプリから操作できるカメラ。 */
+interface ShootingControl {
+    fun halfPressFocus(): CameraInfo?
+    fun applyAeLock(locked: Boolean): CameraInfo?
+    fun pressGreenButton(): CameraInfo?
+}

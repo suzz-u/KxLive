@@ -42,6 +42,9 @@
   .shutter { width: 60px; height: 60px; border-radius: 50%; border: 3px solid rgba(255,255,255,.96); display: flex; align-items: center; justify-content: center; }
   .inner { width: 46px; height: 46px; border-radius: 50%; background: #fff; }
   .count { font-size: 11px; line-height: 15px; font-weight: 500; color: rgba(255,255,255,.80); }
+  .controls { position: absolute; right: 104px; bottom: 22px; display: flex; gap: 8px; }
+  .cbtn { padding: 9px 12px; border-radius: 11px; background: rgba(255,255,255,.08); color: #F4F6F9; font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; }
+  .cbtn.on { background: #4FD3F7; color: #04202B; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -89,6 +92,12 @@
       <span class="gap4"></span>
       <div class="shutter"><div class="inner"></div></div>
       <div class="count">3 枚</div>
+    </div>
+
+    <div class="controls">
+      <span class="cbtn">AF（半押し）</span>
+      <span class="cbtn">AEロック</span>
+      <span class="cbtn">グリーン</span>
     </div>
   </div>
 </body>

@@ -55,6 +55,9 @@ data class PentaxStatus(
     val lensMaxAperture: Rational = Rational(0, 0),
     val autoIsoMin: Int = 0,
     val autoIsoMax: Int = 0,
+    val lightMeterFlags: Int = 0,
+    val focusedAfPoint: Int = 0,
+    val focusStatusSupported: Boolean = true,
 )
 
 /**
@@ -90,6 +93,12 @@ class PentaxCamera(
         private const val X18_ISO = 0x15
         private const val X18_SHUTTER = 0x16
         private const val X18_APERTURE = 0x17
+
+        // 0x10 コマンドのボタン操作 (pkTriggerCord の x10_subcommands_t)
+        private const val X10_SHUTTER = 0x05
+        private const val X10_AE_LOCK = 0x06
+        private const val X10_GREEN = 0x07
+        private const val X10_AE_UNLOCK = 0x08
 
         private fun exposureModeConversion(raw: Int): Int = when (raw) {
             1 -> 0 // GREEN (オート)
@@ -142,9 +151,34 @@ class PentaxCamera(
     fun shutter() {
         fullStatus()
         writeArgs(2) // full press
-        command(0x10, 0x05, 0x04)
+        command(0x10, X10_SHUTTER, 0x04)
         val r = getStatus()
         if (r != 0) throw PentaxException("シャッターコマンドエラー 0x%02X".format(r))
+    }
+
+    /** シャッター半押し (AF 合焦)。pkTriggerCord の pslr_focus と同じ手順。 */
+    fun focusHalfPress() {
+        fullStatus()
+        writeArgs(1) // half press
+        command(0x10, X10_SHUTTER, 0x04)
+        val r = getStatus()
+        if (r != 0) log("AF 半押しの応答コード: 0x%02X".format(r))
+    }
+
+    /** AE ロック / 解除。pkTriggerCord の pslr_ae_lock と同じ。 */
+    fun setAeLock(lock: Boolean) {
+        command(0x10, if (lock) X10_AE_LOCK else X10_AE_UNLOCK, 0x00)
+        val r = getStatus()
+        if (r != 0) {
+            throw PentaxException("AE ロック%sエラー 0x%02X".format(if (lock) "" else "解除", r))
+        }
+    }
+
+    /** グリーンボタン。pkTriggerCord の pslr_green_button と同じ。 */
+    fun greenButton() {
+        command(0x10, X10_GREEN, 0x00)
+        val r = getStatus()
+        if (r != 0) throw PentaxException("グリーンボタンエラー 0x%02X".format(r))
     }
 
     fun deleteBuffer(bufno: Int) {
