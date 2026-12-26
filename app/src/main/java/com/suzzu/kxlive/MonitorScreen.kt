@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.GridOff
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreVert
@@ -53,8 +55,6 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -164,6 +164,7 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
 
     BackHandler {
         when {
+            menuOpen -> menuOpen = false
             !hudVisible -> hudVisible = true
             confirmDisconnect -> confirmDisconnect = false
             else -> confirmDisconnect = true
@@ -363,6 +364,7 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                         fontSize = 52.sp,
                         lineHeight = 58.sp,
                         fontWeight = FontWeight.SemiBold,
+                        style = KxNumberStyle,
                     )
                     Text(
                         "セルフタイマー ・ タップでキャンセル",
@@ -374,86 +376,37 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
             }
 
             // ---- メニュー ----
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false },
-                modifier = Modifier
-                    .statusBarsPadding()
-                    .displayCutoutPadding()
-                    .padding(top = 48.dp, end = 8.dp)
-                    .align(Alignment.TopEnd),
-            ) {
-                DropdownMenuItem(
-                    text = { Text("タイマー") },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Timer, contentDescription = null, tint = KxTextDim, modifier = Modifier.size(18.dp))
-                    },
-                    onClick = {
-                        menuOpen = false
-                        showTimerDialog = true
-                    },
+            if (menuOpen) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { menuOpen = false },
+                        )
                 )
-                DropdownMenuItem(
-                    text = { Text("露出設定") },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Tune, contentDescription = null, tint = KxTextDim, modifier = Modifier.size(18.dp))
-                    },
-                    enabled = state.canEditExposure,
-                    onClick = {
+                MonitorMenu(
+                    state = state,
+                    hasImage = image != null,
+                    gridOn = gridOn,
+                    onOpenTimer = { menuOpen = false; showTimerDialog = true },
+                    onOpenExposure = {
                         menuOpen = false
                         if (state.canEditExposure) showExposurePanel = true
                     },
-                )
-                DropdownMenuItem(
-                    text = { Text("写真の詳細") },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Info, contentDescription = null, tint = KxTextDim, modifier = Modifier.size(18.dp))
-                    },
-                    enabled = image != null,
-                    onClick = {
+                    onShowDetails = {
                         menuOpen = false
                         if (image != null) showDetails = true
                     },
-                )
-                DropdownMenuItem(
-                    text = { Text(if (gridOn) "グリッドを隠す" else "グリッドを表示") },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.GridOn, contentDescription = null, tint = KxTextDim, modifier = Modifier.size(18.dp))
-                    },
-                    onClick = {
-                        menuOpen = false
-                        gridOn = !gridOn
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("ログを表示") },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Description, contentDescription = null, tint = KxTextDim, modifier = Modifier.size(18.dp))
-                    },
-                    onClick = {
-                        menuOpen = false
-                        onShowLogs()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(if (state.updateAvailable != null) "アップデートする" else "更新を再確認") },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Refresh, contentDescription = null, tint = KxTextDim, modifier = Modifier.size(18.dp))
-                    },
-                    onClick = {
+                    onToggleGrid = { menuOpen = false; gridOn = !gridOn },
+                    onShowLogs = { menuOpen = false; onShowLogs() },
+                    onUpdate = {
                         menuOpen = false
                         if (state.updateAvailable != null) vm.openUpdateDialog() else vm.checkForUpdate(true)
                     },
-                )
-                DropdownMenuItem(
-                    text = { Text("切断する") },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.PowerSettingsNew, contentDescription = null, tint = KxTextDim, modifier = Modifier.size(18.dp))
-                    },
-                    onClick = {
-                        menuOpen = false
-                        vm.disconnect()
-                    },
+                    onDisconnect = { menuOpen = false; vm.disconnect() },
+                    modifier = Modifier.align(Alignment.TopEnd),
                 )
             }
         }
@@ -586,9 +539,9 @@ private fun clampOffset(offset: Offset, image: ImageFrame?, box: IntSize, zoom: 
 private fun EmptyViewfinder(state: UiState) {
     Box(Modifier.fillMaxSize().background(Color(0xFF0E1015))) {
         Canvas(Modifier.fillMaxSize().padding(28.dp)) {
-            val c = Color.White.copy(alpha = 0.10f)
-            val len = 22.dp.toPx()
-            val stroke = 1.5.dp.toPx()
+            val c = Color.White.copy(alpha = 0.14f)
+            val len = 20.dp.toPx()
+            val stroke = 1.25.dp.toPx()
             drawLine(c, Offset(0f, 0f), Offset(len, 0f), stroke)
             drawLine(c, Offset(0f, 0f), Offset(0f, len), stroke)
             drawLine(c, Offset(size.width, 0f), Offset(size.width - len, 0f), stroke)
@@ -602,23 +555,15 @@ private fun EmptyViewfinder(state: UiState) {
             Modifier.align(Alignment.Center).padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(KxAccentSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (state.capturing) {
-                    CircularProgressIndicator(Modifier.size(24.dp), color = KxAccent, strokeWidth = 2.5.dp)
-                } else {
-                    Icon(
-                        Icons.Outlined.PhotoCamera,
-                        contentDescription = null,
-                        tint = KxAccentBright,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
+            if (state.capturing) {
+                CircularProgressIndicator(Modifier.size(26.dp), color = KxAccent, strokeWidth = 2.dp)
+            } else {
+                Icon(
+                    Icons.Outlined.PhotoCamera,
+                    contentDescription = null,
+                    tint = KxAccentBright,
+                    modifier = Modifier.size(28.dp),
+                )
             }
             Spacer(Modifier.height(18.dp))
             if (state.capturing) {
@@ -874,6 +819,7 @@ private fun BatteryPill(info: CameraInfo?, onClick: () -> Unit) {
             lineHeight = 16.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
+            style = KxNumberStyle,
         )
     }
 }
@@ -1002,6 +948,7 @@ private fun IntervalStatusPill(state: UiState, onStop: () -> Unit) {
             fontSize = 12.sp,
             lineHeight = 16.sp,
             fontWeight = FontWeight.Medium,
+            style = KxNumberStyle,
         )
         Spacer(Modifier.width(4.dp))
         Text(
@@ -1015,6 +962,102 @@ private fun IntervalStatusPill(state: UiState, onStop: () -> Unit) {
                 .clickable(role = Role.Button, onClick = onStop)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         )
+    }
+}
+
+// ---- メニュー ----
+
+@Composable
+private fun MonitorMenu(
+    state: UiState,
+    hasImage: Boolean,
+    gridOn: Boolean,
+    onOpenTimer: () -> Unit,
+    onOpenExposure: () -> Unit,
+    onShowDetails: () -> Unit,
+    onToggleGrid: () -> Unit,
+    onShowLogs: () -> Unit,
+    onUpdate: () -> Unit,
+    onDisconnect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = modifier
+            .statusBarsPadding()
+            .displayCutoutPadding()
+            .padding(top = 52.dp, end = 10.dp)
+            .width(232.dp)
+            .clip(shape)
+            .background(Color(0xF5161A21))
+            .border(1.dp, Color(0x14FFFFFF), shape)
+            .padding(vertical = 6.dp),
+    ) {
+        MonitorMenuItem(Icons.Outlined.Timer, "タイマー", onClick = onOpenTimer)
+        MonitorMenuItem(
+            icon = Icons.Outlined.Tune,
+            label = "露出設定",
+            enabled = state.canEditExposure,
+            onClick = onOpenExposure,
+        )
+        MonitorMenuItem(
+            icon = Icons.Outlined.Info,
+            label = "写真の詳細",
+            enabled = hasImage,
+            onClick = onShowDetails,
+        )
+        MonitorMenuDivider()
+        MonitorMenuItem(
+            icon = if (gridOn) Icons.Outlined.GridOff else Icons.Outlined.GridOn,
+            label = if (gridOn) "グリッドを隠す" else "グリッドを表示",
+            onClick = onToggleGrid,
+        )
+        MonitorMenuItem(Icons.Outlined.Description, "ログを表示", onClick = onShowLogs)
+        MonitorMenuDivider()
+        MonitorMenuItem(
+            icon = Icons.Outlined.Refresh,
+            label = if (state.updateAvailable != null) "アップデートする" else "更新を再確認",
+            onClick = onUpdate,
+        )
+        MonitorMenuItem(Icons.Outlined.PowerSettingsNew, "切断する", onClick = onDisconnect)
+    }
+}
+
+@Composable
+private fun MonitorMenuItem(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (enabled) KxTextDim else Color(0x45FFFFFF),
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            label,
+            color = if (enabled) KxText else KxTextFaint,
+            fontSize = 14.sp,
+            lineHeight = 19.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun MonitorMenuDivider() {
+    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        KxHairline()
     }
 }
 
@@ -1093,6 +1136,7 @@ private fun MonitorBottomDock(
                         fontSize = 13.sp,
                         lineHeight = 17.sp,
                         fontWeight = FontWeight.Medium,
+                        style = KxNumberStyle,
                     )
                 }
             }
@@ -1170,6 +1214,7 @@ private fun MonitorRightDock(
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     fontWeight = FontWeight.Medium,
+                    style = KxNumberStyle,
                 )
             } else {
                 Spacer(Modifier.height(2.dp))
@@ -1220,6 +1265,7 @@ private fun ZoomValue(zoom: Float, onZoomReset: () -> Unit) {
             fontSize = 12.sp,
             lineHeight = 16.sp,
             fontWeight = FontWeight.SemiBold,
+            style = KxNumberStyle,
         )
     }
 }

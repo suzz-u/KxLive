@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cam Tether - 撮影前の画面とメニュー</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: #F4F6F9; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; -webkit-font-smoothing: antialiased; }
+  .screen { position: relative; width: 100%; height: 100vh; overflow: hidden; background: #0E1015; }
+  .corner { position: absolute; width: 20px; height: 20px; border: 0 solid rgba(255,255,255,.14); }
+  .c1 { left: 28px; top: 28px; border-left-width: 1.5px; border-top-width: 1.5px; }
+  .c2 { right: 28px; top: 28px; border-right-width: 1.5px; border-top-width: 1.5px; }
+  .c3 { left: 28px; bottom: 28px; border-left-width: 1.5px; border-bottom-width: 1.5px; }
+  .c4 { right: 28px; bottom: 28px; border-right-width: 1.5px; border-bottom-width: 1.5px; }
+  .center { position: absolute; left: 0; right: 0; top: 42%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; padding: 0 32px; text-align: center; }
+  .center h2 { margin-top: 18px; font-size: 17px; line-height: 24px; font-weight: 600; }
+  .center p { margin-top: 6px; font-size: 13px; line-height: 19px; color: #9AA3AF; }
+
+  .top { position: absolute; top: 0; left: 0; right: 0; padding: 46px 14px 28px; background: linear-gradient(180deg, rgba(0,0,0,.6), rgba(0,0,0,.22) 55%, rgba(0,0,0,0)); }
+  .row { display: flex; align-items: center; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #3DDC84; flex: none; }
+  .name { margin-left: 9px; line-height: 1.15; flex: 1; min-width: 0; }
+  .name b { font-size: 15px; font-weight: 600; display: block; }
+  .name span { font-size: 11px; color: #9AA3AF; font-weight: 500; }
+  .batt { display: flex; align-items: center; gap: 4px; padding: 8px; font-size: 12px; font-weight: 600; }
+  .ic { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .summary { display: flex; justify-content: center; margin-top: 8px; }
+  .summary .box { padding: 8px 14px; border-radius: 50px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.14); font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .sep { color: rgba(255,255,255,.40); }
+
+  .deck { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(10,12,16,.95); border-top: 1px solid rgba(255,255,255,.06); padding-bottom: 26px; }
+  .mainrow { display: flex; align-items: center; padding: 10px 12px 0; }
+  .side { flex: 1; display: flex; align-items: center; }
+  .shutter { width: 78px; height: 78px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .ring { width: 78px; height: 78px; border-radius: 50%; border: 3px solid rgba(255,255,255,.96); display: flex; align-items: center; justify-content: center; }
+  .inner { width: 64px; height: 64px; border-radius: 50%; background: #fff; }
+
+  .menu { position: absolute; top: 96px; right: 10px; width: 232px; padding: 6px 0; border-radius: 18px; background: rgba(22,26,33,.96); border: 1px solid rgba(255,255,255,.08); }
+  .item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; font-size: 14px; line-height: 19px; font-weight: 500; color: #F4F6F9; }
+  .item.off { color: #6B7480; }
+  .item svg { flex: none; }
+  .div { height: 1px; background: rgba(255,255,255,.06); margin: 4px 0; }
+</style>
+</head>
+<body>
+  <div class="screen">
+    <div class="corner c1"></div>
+    <div class="corner c2"></div>
+    <div class="corner c3"></div>
+    <div class="corner c4"></div>
+
+    <div class="center">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8BE6FF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.4-2h7.2l1.4 2H20a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V10A1.5 1.5 0 0 1 4 8.5z"/><circle cx="12" cy="14" r="3.4"/></svg>
+      <h2>シャッターを切ってください</h2>
+      <p>アプリのボタン、またはカメラ本体のシャッターから</p>
+    </div>
+
+    <div class="top">
+      <div class="row">
+        <span class="dot"></span>
+        <div class="name"><b>PENTAX K-x</b><span>接続中</span></div>
+        <span class="batt">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F4F6F9" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M21.5 10.5v3"/><rect x="4.5" y="9.5" width="10" height="5" rx="1" fill="#F4F6F9" stroke="none"/></svg>
+          5.42V
+        </span>
+        <span class="ic">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F6F9" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+        </span>
+        <span class="ic">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="#F4F6F9"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
+        </span>
+      </div>
+      <div class="summary">
+        <div class="box"><span style="color:#8BE6FF">P</span><span class="sep">  ·  </span>1/125<span class="sep">  ·  </span>F5.6<span class="sep">  ·  </span>ISO 400<span class="sep">  ·  </span>オート</div>
+      </div>
+    </div>
+
+    <div class="deck">
+      <div class="mainrow">
+        <div class="side">
+          <span class="ic">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.8l2.4 2.4"/><path d="M9 2.5h6"/></svg>
+          </span>
+        </div>
+        <div class="shutter"><div class="ring"><div class="inner"></div></div></div>
+        <div class="side"></div>
+      </div>
+    </div>
+
+    <div class="menu">
+      <div class="item">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.8l2.4 2.4"/><path d="M9 2.5h6"/></svg>
+        タイマー
+      </div>
+      <div class="item">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+        露出設定
+      </div>
+      <div class="item off">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.27)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".9" fill="rgba(255,255,255,.27)" stroke="none"/></svg>
+        写真の詳細
+      </div>
+      <div class="div"></div>
+      <div class="item">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+        グリッドを表示
+      </div>
+      <div class="item">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        ログを表示
+      </div>
+      <div class="div"></div>
+      <div class="item">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        更新を再確認
+      </div>
+      <div class="item">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>
+        切断する
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -32,7 +32,7 @@ K-m / K-2000 / K200D / K10D / K20D / GX10 / GX20 / K-S1 / K-S2 / *ist DS
 ## インストール / アップデート
 
 GitHub の [Releases (latest)](https://github.com/suzz-u/KxLive/releases/tag/latest) から `app-debug.apk` をダウンロードしてインストールします。
-アプリ内の「再確認する」（接続画面の上部、またはモニター画面のメニュー）からも GitHub Releases の最新ビルドを
+アプリ内の「更新を確認」（接続画面の上部）やメニューの「更新を再確認」からも GitHub Releases の最新ビルドを
 ダウンロードして更新できます（端末によって「提供元不明のアプリ」の許可が必要です）。
 
 APK はリポジトリ内の固定の署名キー `signing/kxlive.keystore` で署名しています（パスワードはビルド設定内、公開）。

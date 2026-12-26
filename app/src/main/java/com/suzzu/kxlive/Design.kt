@@ -34,10 +34,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/** 数字の桁揃え (tabular numerals) 用のスタイル。 */
+val KxNumberStyle = TextStyle(fontFeatureSettings = "tnum")
 
 /** 無地の面と細い枠線だけのカード。 */
 @Composable

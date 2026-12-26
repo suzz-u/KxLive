@@ -182,7 +182,7 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                     }
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        if (state.updateChecking) "確認中…" else "再確認する",
+                        if (state.updateChecking) "確認中…" else "更新を確認",
                         color = KxTextDim,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
@@ -357,7 +357,7 @@ private fun EmptyDeviceCard() {
             Box(
                 Modifier
                     .size(52.dp)
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(15.dp))
                     .background(KxAccentSoft),
                 contentAlignment = Alignment.Center,
             ) {

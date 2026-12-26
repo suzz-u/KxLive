@@ -63,6 +63,7 @@ fun TimerSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> Unit
                                 fontSize = 15.sp,
                                 lineHeight = 21.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                style = KxNumberStyle,
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
@@ -70,6 +71,7 @@ fun TimerSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> Unit
                                 color = KxTextDim,
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
+                                style = KxNumberStyle,
                             )
                             Spacer(Modifier.height(12.dp))
                             LinearProgressIndicator(
