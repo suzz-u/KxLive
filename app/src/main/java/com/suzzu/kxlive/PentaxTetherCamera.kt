@@ -16,6 +16,9 @@ class PentaxTetherCamera(
     private var failedBufferMask = 0
     /** プレビューを取得済みのバッファ番号。同じバッファで二度取得しない。 */
     private var previewShownBufno = -1
+    /** 取得したプレビュー画像。RAW / RAW+ の表示や JPEG バッファ失敗時の差し替えに使う。 */
+    private var cachedPreviewBufno = -1
+    private var cachedPreviewBytes: ByteArray? = null
 
     override fun open(): CameraInfo? {
         val st = cam.connect()
@@ -93,6 +96,7 @@ class PentaxTetherCamera(
             if (mask == 0) {
                 failedBufferMask = 0
                 previewShownBufno = -1
+                clearPreviewCache()
             }
             return PollResult(info = info)
         }
@@ -103,29 +107,49 @@ class PentaxTetherCamera(
         if (previewShownBufno != bufno) {
             previewShownBufno = bufno
             onBusy(true)
-            val previewBytes = runCatching {
-                cam.downloadBuffer(bufno, PREVIEW_BUFFER_TYPE, PREVIEW_RESOLUTION)
-            }.onFailure {
-                log("プレビュー取得失敗: ${it.message}")
-            }.getOrNull()
-            if (previewBytes != null && previewBytes.isNotEmpty()) {
+            val previewBytes = loadPreview(bufno)
+            if (previewBytes != null) {
                 return PollResult(info = info, previewJpeg = previewBytes)
             }
         }
 
         onBusy(true)
         try {
-            val bytes = downloadWithRetry(bufno, bufferType, st.jpegResolution)
+            val bytes = when {
+                st.imageFormat != 0 -> {
+                    // RAW / RAW+ は JPEG バッファがないため、RAW に内蔵されたプレビュー画像を使う
+                    val preview = previewFor(bufno)
+                        ?: throw PentaxException("RAW のプレビュー画像を取得できませんでした")
+                    log("RAW のプレビュー画像を表示します (${preview.size} bytes)")
+                    preview
+                }
+                else -> {
+                    try {
+                        downloadWithRetry(bufno, bufferType, st.jpegResolution)
+                    } catch (e: Exception) {
+                        // JPEG バッファが取れないときは、内蔵プレビュー画像で表示する
+                        val preview = previewFor(bufno)
+                        if (preview != null) {
+                            log("JPEG バッファを取得できないためプレビュー画像で表示します: ${e.message}")
+                            preview
+                        } else {
+                            throw e
+                        }
+                    }
+                }
+            }
             val deleted = runCatching { cam.deleteBuffer(bufno) }
                 .onFailure { log("バッファ削除失敗: ${it.message}") }
                 .isSuccess
             failedBufferMask = if (deleted) 0 else mask
             previewShownBufno = -1
+            clearPreviewCache()
             return PollResult(info = info, jpeg = bytes, captureFinished = true)
         } catch (e: Exception) {
             log("画像取り込み失敗: ${e.message}")
             failedBufferMask = mask
             previewShownBufno = -1
+            clearPreviewCache()
             return PollResult(
                 info = info,
                 notice = "画像の取り込みに失敗しました: ${e.message ?: e.javaClass.simpleName}",
@@ -134,6 +158,31 @@ class PentaxTetherCamera(
         } finally {
             onBusy(false)
         }
+    }
+
+    /** プレビューバッファを読み出してキャッシュする。失敗したら null。 */
+    private fun loadPreview(bufno: Int): ByteArray? {
+        val bytes = runCatching {
+            cam.downloadBuffer(bufno, PREVIEW_BUFFER_TYPE, PREVIEW_RESOLUTION)
+        }.onFailure {
+            log("プレビュー取得失敗: ${it.message}")
+        }.getOrNull()
+        if (bytes != null && bytes.isNotEmpty()) {
+            cachedPreviewBufno = bufno
+            cachedPreviewBytes = bytes
+            return bytes
+        }
+        return null
+    }
+
+    private fun previewFor(bufno: Int): ByteArray? {
+        if (cachedPreviewBufno == bufno) cachedPreviewBytes?.let { return it }
+        return loadPreview(bufno)
+    }
+
+    private fun clearPreviewCache() {
+        cachedPreviewBufno = -1
+        cachedPreviewBytes = null
     }
 
     private fun downloadWithRetry(bufno: Int, bufferType: Int, resolution: Int): ByteArray {
