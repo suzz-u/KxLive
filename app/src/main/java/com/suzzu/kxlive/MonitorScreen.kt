@@ -65,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -81,6 +82,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -100,7 +102,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
@@ -110,8 +114,19 @@ fun MonitorScreen(
     onShowLogs: () -> Unit,
     onShowHistory: () -> Unit,
 ) {
+    var showHistoryViewer by remember { mutableStateOf(false) }
+    if (showHistoryViewer) {
+        HistoryViewerOverlay(initialIndex = 0, onClose = { showHistoryViewer = false })
+        return
+    }
+
     val view = LocalView.current
     val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
+    var swipeDx by remember { mutableFloatStateOf(0f) }
+    var swipeDy by remember { mutableFloatStateOf(0f) }
+    var swipeJob by remember { mutableStateOf<Job?>(null) }
     var hudVisible by rememberSaveable { mutableStateOf(true) }
     var gridOn by rememberSaveable { mutableStateOf(false) }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -180,6 +195,8 @@ fun MonitorScreen(
     }
 
     val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+        val pinching = kotlin.math.abs(zoomChange - 1f) > 0.001f
+        val atFitZoom = zoom <= 1.01f
         val newZoom = (zoom * zoomChange).coerceIn(1f, 6f)
         zoom = newZoom
         offset = if (newZoom <= 1f) {
@@ -189,6 +206,26 @@ fun MonitorScreen(
                 Offset(offset.x + panChange.x, offset.y + panChange.y),
                 currentImage, boxSize, newZoom
             )
+        }
+        // 等倍のまま横にスワイプしたら、過去の写真のビューアを開く
+        if (atFitZoom && !pinching) {
+            swipeDx += panChange.x
+            swipeDy += panChange.y
+            swipeJob?.cancel()
+            swipeJob = scope.launch {
+                delay(140)
+                val dx = swipeDx
+                val dy = swipeDy
+                swipeDx = 0f
+                swipeDy = 0f
+                if (dx < -swipeThresholdPx && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.4f) {
+                    showHistoryViewer = true
+                }
+            }
+        } else {
+            swipeJob?.cancel()
+            swipeDx = 0f
+            swipeDy = 0f
         }
     }
 

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -241,6 +242,85 @@ fun HistoryScreen(onClose: () -> Unit) {
     }
 }
 
+/** モニター画面からスワイプで開く、過去の写真の全画面ビューア。 */
+@Composable
+fun HistoryViewerOverlay(initialIndex: Int, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var photos by remember { mutableStateOf<List<HistoryPhoto>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { runCatching { HistoryStore.loadPhotos(context) } }
+            .onSuccess { photos = it }
+            .onFailure {
+                error = it.message ?: it.javaClass.simpleName
+                photos = emptyList()
+            }
+    }
+
+    BackHandler { onClose() }
+
+    val loaded = photos
+    if (loaded != null && loaded.isNotEmpty()) {
+        HistoryViewer(
+            photos = loaded,
+            initialIndex = initialIndex.coerceIn(0, loaded.lastIndex),
+            onBack = onClose,
+        )
+    } else {
+        Box(Modifier.fillMaxSize().background(KxBlack)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KxIconButton(
+                    icon = Icons.Outlined.ArrowBack,
+                    contentDescription = "戻る",
+                    onClick = onClose,
+                    size = 42.dp,
+                    iconSize = 21.dp,
+                    background = Color.Transparent,
+                )
+            }
+            when {
+                loaded == null -> CircularProgressIndicator(
+                    Modifier.align(Alignment.Center).size(28.dp),
+                    color = KxAccent,
+                    strokeWidth = 2.dp,
+                )
+                else -> Column(
+                    Modifier.align(Alignment.Center).padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        "まだ写真はありません",
+                        color = KxText,
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (error != null) {
+                            "写真を読み込めませんでした: $error"
+                        } else {
+                            "撮影した写真がここに並びます"
+                        },
+                        color = KxTextDim,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun HistoryGrid(
     photos: List<HistoryPhoto>?,
@@ -449,6 +529,7 @@ private fun HistoryViewer(
                     Brush.verticalGradient(listOf(Color(0xCC000000), Color(0x00000000)))
                 )
                 .statusBarsPadding()
+                .displayCutoutPadding()
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
