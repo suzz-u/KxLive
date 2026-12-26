@@ -78,6 +78,37 @@ class PentaxTetherCamera(
         return refreshInfo()
     }
 
+    override fun applyPreset(preset: ExposurePreset): CameraInfo? {
+        var firstError: Exception? = null
+        fun step(block: () -> Unit) {
+            try {
+                block()
+            } catch (e: Exception) {
+                if (firstError == null) firstError = e
+            }
+        }
+        ExposureSettings.exposureModes.firstOrNull { it.gui == preset.exposureMode }?.let { mode ->
+            step { cam.setExposureMode(mode) }
+        }
+        preset.shutter?.takeIf { it.nom > 0 && it.denom > 0 }?.let { shutter ->
+            step { cam.setShutterSpeed(shutter) }
+        }
+        preset.aperture?.takeIf { it.nom > 0 && it.denom > 0 }?.let { aperture ->
+            step { cam.setAperture(aperture) }
+        }
+        if (preset.iso > 0) step { cam.setIso(preset.iso, 0, 0) }
+        if (preset.whiteBalanceMode >= 0) step { cam.setWhiteBalance(preset.whiteBalanceMode) }
+        if (preset.driveMode >= 0) step { cam.setDriveMode(preset.driveMode) }
+        val error = firstError
+        if (error != null) {
+            log("プリセットの一部を適用できませんでした: ${error.message}")
+            throw PentaxException(
+                "プリセットを完全には適用できませんでした: ${error.message ?: error.javaClass.simpleName}"
+            )
+        }
+        return refreshInfo()
+    }
+
     // ---- AF (半押し)・AE ロック・グリーンボタン ----
 
     override fun halfPressFocus(): CameraInfo? {

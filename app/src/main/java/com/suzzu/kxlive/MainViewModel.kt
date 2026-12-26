@@ -104,6 +104,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         refreshDevices()
         _state.update { it.copy(settings = SettingsStore.load(application)) }
+        _state.update { it.copy(exposurePresets = ExposurePresetStore.load(application)) }
         rememberedCamera = SettingsStore.loadRememberedCamera(application)
         checkForUpdate(userInitiated = false)
         tryAutoConnect()
@@ -457,6 +458,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setDriveMode(option: DriveModeOption) =
         applyExposure("ドライブモード ${option.label}") { it.applyDriveMode(option) }
+
+    // ---- 露出設定のプリセット ----
+
+    /** いまのカメラの露出設定をプリセットとして端末に保存する。 */
+    fun saveExposurePreset() {
+        val info = _state.value.cameraInfo ?: return
+        val preset = ExposurePreset(
+            id = System.currentTimeMillis(),
+            exposureMode = info.exposureMode,
+            shutter = info.shutter,
+            aperture = info.aperture,
+            iso = info.isoValue,
+            whiteBalanceMode = info.whiteBalanceMode,
+            driveMode = info.driveMode,
+        )
+        if (!preset.hasSettings()) return
+        val current = _state.value.exposurePresets
+        val duplicate = current.firstOrNull { it.sameSettings(preset) }
+        val next = if (duplicate != null) {
+            current.map { if (it.id == duplicate.id) preset.copy(id = duplicate.id) else it }
+        } else {
+            current + preset
+        }
+        ExposurePresetStore.save(getApplication(), next)
+        _state.update { it.copy(exposurePresets = next) }
+        log("露出プリセットを保存しました: ${preset.summary}")
+    }
+
+    fun deleteExposurePreset(id: Long) {
+        val next = _state.value.exposurePresets.filterNot { it.id == id }
+        ExposurePresetStore.save(getApplication(), next)
+        _state.update { it.copy(exposurePresets = next) }
+        log("露出プリセットを削除しました")
+    }
+
+    fun applyExposurePreset(preset: ExposurePreset) =
+        applyExposure("プリセット ${preset.summary}") { it.applyPreset(preset) }
 
     private fun applyExposure(description: String, block: (ExposureControl) -> CameraInfo?) {
         val s = _state.value

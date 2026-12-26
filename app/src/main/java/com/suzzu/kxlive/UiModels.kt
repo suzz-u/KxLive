@@ -132,6 +132,7 @@ data class UiState(
     val updateReady: Boolean = false,
     val canEditExposure: Boolean = false,
     val exposureApplying: Boolean = false,
+    val exposurePresets: List<ExposurePreset> = emptyList(),
     val selfTimerSeconds: Int = 0,
     val countdown: Int? = null,
     val intervalSeconds: Int = 10,

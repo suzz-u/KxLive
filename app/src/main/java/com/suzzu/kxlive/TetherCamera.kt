@@ -31,6 +31,8 @@ interface ExposureControl {
     fun applyWhiteBalance(wb: WhiteBalanceOption): CameraInfo?
     /** ドライブモード (単写 / 連写 / セルフタイマー / リモート) を切り替える。 */
     fun applyDriveMode(mode: DriveModeOption): CameraInfo?
+    /** 保存しておいた露出設定のプリセットをまとめて反映する。 */
+    fun applyPreset(preset: ExposurePreset): CameraInfo?
 }
 
 /** AF (シャッター半押し)・AE ロック・グリーンボタンをアプリから操作できるカメラ。 */

@@ -16,7 +16,11 @@
   .close { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.08); display: flex; align-items: center; justify-content: center; }
   .divider { height: 1px; background: rgba(255,255,255,.06); margin-top: 16px; }
   .label { font-size: 12px; font-weight: 500; letter-spacing: .3px; color: #9AA3AF; margin-top: 16px; }
+  .headrow { display: flex; align-items: center; margin-top: 14px; }
+  .headrow .label { margin-top: 0; flex: 1; }
+  .save { font-size: 13px; font-weight: 500; color: #4FD3F7; padding: 4px 2px; }
   .row { display: flex; gap: 8px; margin-top: 8px; overflow: hidden; }
+  .hint { font-size: 11px; color: #6B7480; margin-top: 6px; }
   .chip { flex: none; padding: 9px 13px; border-radius: 10px; background: #222730; color: #DEE3EA; font-size: 13px; font-weight: 500; white-space: nowrap; }
   .on { background: #4FD3F7; color: #04202B; font-weight: 600; }
   .note { font-size: 11px; color: #6B7480; margin-top: 18px; }
@@ -33,6 +37,16 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </span>
       </div>
+
+      <div class="headrow">
+        <span class="label">プリセット</span>
+        <span class="save">現在の設定を保存</span>
+      </div>
+      <div class="row">
+        <span class="chip on">Av 1/125 F5.6 ISO 400</span><span class="chip">M 30" F11 ISO 200 昼光</span>
+      </div>
+      <div class="hint">タップで適用・長押しで削除</div>
+      <div class="divider"></div>
 
       <div class="label">露出モード</div>
       <div class="row">

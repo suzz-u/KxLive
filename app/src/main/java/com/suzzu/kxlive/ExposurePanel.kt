@@ -1,30 +1,52 @@
 package com.suzzu.kxlive
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 
 /**
- * 露出モード・シャッタースピード・絞り・ISO・ホワイトバランスを変更する設定パネル。
+ * 露出モード・シャッタースピード・絞り・ISO・ホワイトバランス・ドライブモードを変更する設定パネル。
  * 選ぶとすぐにカメラへ送り、読み直したステータスで HUD と選択状態を更新する。
+ * いまの設定はプリセットとして保存し、あとからタップでまとめて適用できる。
  */
 @Composable
 fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> Unit) {
     val info = state.cameraInfo ?: return
     val busy = state.exposureApplying || state.capturing || state.downloading
+    var deleteTarget by remember { mutableStateOf<ExposurePreset?>(null) }
 
     val shutterOptions = remember(info.maxShutter, info.shutter) {
         val list = ExposureSettings.shutterSpeeds(info.maxShutter).toMutableList()
@@ -76,7 +98,45 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                     },
                 )
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    SettingSection("露出モード", top = 14.dp) {
+                    SettingSection("プリセット", top = 14.dp) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            if (state.exposurePresets.isEmpty()) {
+                                Text(
+                                    "設定を保存して、ここから選んで呼び出せます",
+                                    color = KxTextFaint,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            } else {
+                                Spacer(Modifier.weight(1f))
+                            }
+                            KxTextButton(
+                                text = "現在の設定を保存",
+                                onClick = { vm.saveExposurePreset() },
+                                enabled = !busy,
+                                color = KxAccent,
+                            )
+                        }
+                        if (state.exposurePresets.isNotEmpty()) {
+                            PresetRow(
+                                presets = state.exposurePresets,
+                                info = info,
+                                enabled = !busy,
+                                onApply = { vm.applyExposurePreset(it) },
+                                onLongPress = { deleteTarget = it },
+                            )
+                            Text(
+                                "タップで適用・長押しで削除",
+                                color = KxTextFaint,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
+                    }
+                    KxHairline(Modifier.padding(top = 16.dp))
+                    SettingSection("露出モード", top = 16.dp) {
                         KxOptionRow(
                             labels = ExposureSettings.exposureModes.map { it.label },
                             selectedIndex = modeSelected,
@@ -137,6 +197,98 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                         lineHeight = 15.sp,
                     )
                 }
+            }
+        }
+    }
+
+    val target = deleteTarget
+    if (target != null) {
+        Dialog(onDismissRequest = { deleteTarget = null }) {
+            KxDialogSurface {
+                Column(Modifier.padding(20.dp)) {
+                    Text(
+                        "プリセットを削除しますか？",
+                        color = KxText,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        target.summary,
+                        color = KxTextDim,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.weight(1f))
+                        KxTextButton(
+                            text = "キャンセル",
+                            onClick = { deleteTarget = null },
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        KxPrimaryButton(
+                            text = "削除する",
+                            onClick = {
+                                vm.deleteExposurePreset(target.id)
+                                deleteTarget = null
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PresetRow(
+    presets: List<ExposurePreset>,
+    info: CameraInfo,
+    enabled: Boolean,
+    onApply: (ExposurePreset) -> Unit,
+    onLongPress: (ExposurePreset) -> Unit,
+) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(end = 8.dp),
+        modifier = Modifier.padding(top = 8.dp),
+    ) {
+        items(presets, key = { it.id }) { preset ->
+            val selected = preset.matches(info)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        when {
+                            selected -> KxAccent
+                            enabled -> Color(0xFF222730)
+                            else -> Color(0xFF1B1F27)
+                        }
+                    )
+                    .combinedClickable(
+                        enabled = enabled,
+                        role = Role.Button,
+                        onLongClickLabel = "プリセットを削除",
+                        onLongClick = { onLongPress(preset) },
+                        onClick = { onApply(preset) },
+                    )
+                    .padding(horizontal = 13.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    preset.summary,
+                    color = when {
+                        selected -> KxAccentInk
+                        enabled -> Color(0xFFDEE3EA)
+                        else -> KxTextFaint
+                    },
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                )
             }
         }
     }
