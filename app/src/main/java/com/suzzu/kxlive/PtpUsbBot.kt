@@ -101,11 +101,15 @@ class PtpUsbBot(
             .putShort(code.toShort())
             .putInt(id)
             .array()
-        writeOut(header, 0, header.size)
+        // ヘッダーと引数は 1 回の USB 転送にまとめて送る。
+        // 分けて送ると古い Canon EOS (Kiss Digital X など) が引数を受け取れず 0x201D になる。
+        val container = ByteArray(total)
+        System.arraycopy(header, 0, container, 0, header.size)
+        if (payload.isNotEmpty()) System.arraycopy(payload, 0, container, header.size, payload.size)
         var off = 0
-        while (off < payload.size) {
-            val n = minOf(CHUNK, payload.size - off)
-            writeOut(payload, off, n)
+        while (off < total) {
+            val n = minOf(CHUNK, total - off)
+            writeOut(container, off, n)
             off += n
         }
         if (total % packetOut == 0) {

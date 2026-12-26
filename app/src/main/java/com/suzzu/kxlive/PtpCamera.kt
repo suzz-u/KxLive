@@ -174,8 +174,12 @@ class PtpCamera(
     override fun open(): CameraInfo? {
         bot.resetTransactionId()
         var r = bot.transact(OC_OPEN_SESSION, intArrayOf(1))
-        if (r.code == PtpUsbBot.PTP_RC_SESSION_ALREADY_OPENED) {
-            log("PTP セッションが開いたままだったので開き直します")
+        if (r.code == PtpUsbBot.PTP_RC_SESSION_ALREADY_OPENED || r.code == PTP_RC_INVALID_PARAMETER) {
+            if (r.code == PtpUsbBot.PTP_RC_SESSION_ALREADY_OPENED) {
+                log("PTP セッションが開いたままだったので開き直します")
+            } else {
+                log("PTP OpenSession エラー (0x%04X) のため開き直します".format(r.code))
+            }
             runCatching { bot.transact(OC_CLOSE_SESSION) }
             bot.resetTransactionId()
             r = bot.transact(OC_OPEN_SESSION, intArrayOf(1))
