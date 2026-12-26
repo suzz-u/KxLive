@@ -39,11 +39,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -75,6 +78,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -671,6 +675,70 @@ private fun EmptyHistory(error: String?, favoritesOnly: Boolean = false) {
 }
 
 @Composable
+private fun HistoryPhotoDetailsDialog(context: Context, photo: HistoryPhoto, onDismiss: () -> Unit) {
+    var details by remember(photo.key) { mutableStateOf<List<PhotoDetail>?>(null) }
+    LaunchedEffect(photo.key) {
+        details = withContext(Dispatchers.IO) {
+            runCatching { PhotoInfo.extractFromUri(context, photo.uri, photo.name, photo.sizeBytes) }
+                .getOrDefault(emptyList())
+        }
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        KxDialogSurface {
+            Column(Modifier.padding(20.dp)) {
+                KxDialogHeader("写真の詳細", onDismiss = onDismiss)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    photo.name,
+                    color = KxTextDim,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(12.dp))
+                KxHairline()
+                val rows = details
+                if (rows == null) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(Modifier.size(22.dp), color = KxAccent, strokeWidth = 2.dp)
+                    }
+                } else {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        rows.forEachIndexed { index, detail ->
+                            if (index > 0) KxHairline()
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 11.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Text(
+                                    detail.label,
+                                    color = KxTextDim,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    modifier = Modifier.weight(0.38f),
+                                )
+                                Text(
+                                    detail.value,
+                                    color = KxText,
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(0.62f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun HistoryThumb(photo: HistoryPhoto, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val bitmap by produceState<Bitmap?>(
@@ -724,6 +792,7 @@ private fun HistoryViewer(
     var playing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var infoPhoto by remember { mutableStateOf<HistoryPhoto?>(null) }
 
     // スライドショー: 3 秒ごとに次の写真へ
     LaunchedEffect(playing, pagerState.currentPage) {
@@ -793,6 +862,22 @@ private fun HistoryViewer(
             val currentPhoto = photos.getOrNull(pagerState.currentPage)
             val isFavorite = currentPhoto != null && currentPhoto.name in favorites
             KxIconButton(
+                icon = Icons.Outlined.Info,
+                contentDescription = "写真の詳細",
+                onClick = {
+                    currentPhoto?.let {
+                        playing = false
+                        infoPhoto = it
+                    }
+                },
+                size = 38.dp,
+                iconSize = 18.dp,
+                tint = KxText,
+                background = Color(0x4D000000),
+                borderColor = KxStroke,
+            )
+            Spacer(Modifier.width(4.dp))
+            KxIconButton(
                 icon = if (isFavorite) Icons.Filled.Star else Icons.Outlined.Star,
                 contentDescription = if (isFavorite) "お気に入りから外す" else "お気に入りに追加",
                 onClick = { currentPhoto?.let(onToggleFavorite) },
@@ -832,45 +917,32 @@ private fun HistoryViewer(
                 background = Color(0x4D000000),
                 borderColor = KxStroke,
             )
-            Spacer(Modifier.width(8.dp))
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (playing) KxAccent else Color(0x4D000000))
-                    .border(
-                        1.dp,
-                        if (playing) Color.Transparent else KxStroke,
-                        RoundedCornerShape(50),
-                    )
-                    .clickable(role = Role.Button) {
-                        if (playing) {
-                            playing = false
-                        } else {
-                            if (pagerState.currentPage >= photos.lastIndex) {
-                                scope.launch { pagerState.scrollToPage(0) }
-                            }
-                            playing = true
+            Spacer(Modifier.width(4.dp))
+            KxIconButton(
+                icon = if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                contentDescription = if (playing) "スライドショーを停止" else "スライドショーを開始",
+                onClick = {
+                    if (playing) {
+                        playing = false
+                    } else {
+                        if (pagerState.currentPage >= photos.lastIndex) {
+                            scope.launch { pagerState.scrollToPage(0) }
                         }
+                        playing = true
                     }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                    contentDescription = null,
-                    tint = if (playing) KxAccentInk else KxText,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    if (playing) "停止" else "スライドショー",
-                    color = if (playing) KxAccentInk else KxText,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+                },
+                size = 38.dp,
+                iconSize = 18.dp,
+                tint = if (playing) KxAccentInk else KxText,
+                background = if (playing) KxAccent else Color(0x4D000000),
+                borderColor = if (playing) null else KxStroke,
+            )
         }
+    }
+
+    val detailTarget = infoPhoto
+    if (detailTarget != null) {
+        HistoryPhotoDetailsDialog(context = context, photo = detailTarget, onDismiss = { infoPhoto = null })
     }
 
     if (confirmDelete) {

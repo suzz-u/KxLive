@@ -1,8 +1,13 @@
 package com.suzzu.kxlive
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -107,6 +112,132 @@ object PhotoInfo {
             else "%.0f KB".format(byteCount / 1024.0)
         )
         if (!savedName.isNullOrBlank()) add("保存先", "Pictures/KxLive/$savedName")
+        return rows
+    }
+
+    /**
+     * 端末に保存済みの写真ファイル (URI) から詳細を読み取る (撮影履歴の全画面表示用)。
+     * EXIF から読み取れない項目も「—」として並べる。
+     */
+    fun extractFromUri(
+        context: Context,
+        uri: Uri,
+        savedName: String?,
+        sizeBytes: Long,
+    ): List<PhotoDetail> {
+        val exif = runCatching {
+            openStream(context, uri)?.use { ExifInterface(it) }
+        }.getOrNull()
+        var width = 0
+        var height = 0
+        runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            openStream(context, uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            width = bounds.outWidth
+            height = bounds.outHeight
+        }
+        return extractFileDetails(exif, width, height, savedName, sizeBytes)
+    }
+
+    private fun openStream(context: Context, uri: Uri): InputStream? = runCatching {
+        if (uri.scheme == "file") {
+            val path = uri.path ?: return@runCatching null
+            File(path).inputStream()
+        } else {
+            context.contentResolver.openInputStream(uri)
+        }
+    }.getOrNull()
+
+    private fun extractFileDetails(
+        exif: ExifInterface?,
+        fallbackWidth: Int,
+        fallbackHeight: Int,
+        savedName: String?,
+        byteCount: Long,
+    ): List<PhotoDetail> {
+        fun double(tag: String): Double? =
+            exif?.let { e -> runCatching { e.getAttributeDouble(tag, Double.NaN) }.getOrNull() }
+                ?.takeIf { it.isFinite() }
+        fun int(tag: String): Int? =
+            exif?.let { e -> runCatching { e.getAttributeInt(tag, Int.MIN_VALUE) }.getOrNull() }
+                ?.takeIf { it != Int.MIN_VALUE }
+        fun text(vararg tags: String): String? {
+            val e = exif ?: return null
+            for (t in tags) {
+                val v = runCatching { e.getAttribute(t) }.getOrNull()?.trim()
+                if (!v.isNullOrEmpty() && !v.startsWith("0000")) return v
+            }
+            return null
+        }
+
+        val rows = mutableListOf<PhotoDetail>()
+
+        val date = text(
+            ExifInterface.TAG_DATETIME_ORIGINAL,
+            ExifInterface.TAG_DATETIME_DIGITIZED,
+            ExifInterface.TAG_DATETIME,
+        )?.let { formatExifDate(it) }
+        rows.add(PhotoDetail("撮影日時", date ?: "—"))
+
+        val exposure = double(ExifInterface.TAG_EXPOSURE_TIME)
+            ?: double(ExifInterface.TAG_SHUTTER_SPEED_VALUE)?.let { 2.0.pow(-it) }
+        rows.add(
+            PhotoDetail(
+                "シャッタースピード",
+                if (exposure != null && exposure > 0) formatShutter(exposure) else "—",
+            )
+        )
+
+        val fNumber = double(ExifInterface.TAG_F_NUMBER)
+            ?: double(ExifInterface.TAG_APERTURE_VALUE)?.let { 2.0.pow(it / 2.0) }
+        rows.add(
+            PhotoDetail(
+                "絞り",
+                if (fNumber != null && fNumber > 0) formatAperture(fNumber) else "—",
+            )
+        )
+
+        val iso = text("PhotographicSensitivity", "ISOSpeedRatings")?.let { raw ->
+            raw.substringBefore(' ').toIntOrNull() ?: raw.trim().toIntOrNull()
+        }?.takeIf { it > 0 }
+        rows.add(PhotoDetail("ISO", iso?.let { "ISO $it" } ?: "—"))
+
+        val ev = double(ExifInterface.TAG_EXPOSURE_BIAS_VALUE)
+        rows.add(PhotoDetail("露出補正", if (ev != null) formatEv(ev) else "—"))
+
+        val focalText = double(ExifInterface.TAG_FOCAL_LENGTH)?.takeIf { it > 0 }?.let { focal ->
+            val equiv = int(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM)?.takeIf { it in 1..2000 }
+            val base = if (abs(focal - focal.roundToInt()) < 0.05) {
+                "${focal.roundToInt()} mm"
+            } else {
+                "%.1f mm".format(focal)
+            }
+            if (equiv != null) "$base（35mm換算 $equiv mm）" else base
+        }
+        rows.add(PhotoDetail("焦点距離", focalText ?: "—"))
+
+        val pxW = int(ExifInterface.TAG_PIXEL_X_DIMENSION)?.takeIf { it > 0 }
+            ?: fallbackWidth.takeIf { it > 0 }
+        val pxH = int(ExifInterface.TAG_PIXEL_Y_DIMENSION)?.takeIf { it > 0 }
+            ?: fallbackHeight.takeIf { it > 0 }
+        rows.add(PhotoDetail("解像度", if (pxW != null && pxH != null) "$pxW × $pxH" else "—"))
+
+        rows.add(
+            PhotoDetail(
+                "ファイルサイズ",
+                when {
+                    byteCount >= 1024 * 1024 -> "%.2f MB".format(byteCount / (1024.0 * 1024.0))
+                    byteCount > 0 -> "%.0f KB".format(byteCount / 1024.0)
+                    else -> "—"
+                }
+            )
+        )
+        rows.add(
+            PhotoDetail(
+                "保存先",
+                if (!savedName.isNullOrBlank()) "Pictures/KxLive/$savedName" else "—",
+            )
+        )
         return rows
     }
 

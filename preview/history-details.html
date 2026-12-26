@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cam Tether - 写真の詳細</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: #F4F6F9; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; -webkit-font-smoothing: antialiased; }
+  .bg { position: absolute; inset: 0; background:
+    radial-gradient(circle at 26% 22%, rgba(79,211,247,.20), rgba(79,211,247,0) 42%),
+    radial-gradient(circle at 76% 34%, rgba(255,184,107,.34), rgba(255,184,107,0) 38%),
+    linear-gradient(178deg, #0a1722 0%, #10283a 34%, #1b3f52 56%, #3c4a4f 70%, #5a5148 78%, #241f1b 88%, #100e0d 100%); }
+  .dim { position: absolute; inset: 0; background: rgba(4,6,9,.7); }
+  .center { position: relative; height: 100vh; display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .panel { width: 100%; max-height: calc(100vh - 28px); background: #171B22; border: 1px solid rgba(255,255,255,.08); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; }
+  .head { display: flex; align-items: center; }
+  .head h1 { flex: 1; font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
+  .close { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.08); display: flex; align-items: center; justify-content: center; }
+  .name { font-size: 11px; line-height: 15px; color: #9AA3AF; margin-top: 4px; }
+  .line { height: 1px; background: rgba(255,255,255,.06); margin-top: 12px; flex: none; }
+  .rows { overflow: hidden; }
+  .row { display: flex; align-items: flex-start; padding: 11px 0; }
+  .row + .row { border-top: 1px solid rgba(255,255,255,.06); }
+  .label { width: 38%; font-size: 12px; line-height: 17px; color: #9AA3AF; }
+  .value { width: 62%; font-size: 13px; line-height: 19px; font-weight: 500; }
+  .value.none { color: #6B7480; }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="dim"></div>
+  <div class="center">
+    <div class="panel">
+      <div class="head">
+        <h1>写真の詳細</h1>
+        <span class="close">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </span>
+      </div>
+      <div class="name">KxLive_20261226_101530.jpg</div>
+      <div class="line"></div>
+      <div class="rows">
+        <div class="row"><span class="label">撮影日時</span><span class="value">2026/12/26 10:15:30</span></div>
+        <div class="row"><span class="label">シャッタースピード</span><span class="value">1/125 秒</span></div>
+        <div class="row"><span class="label">絞り</span><span class="value">F5.6</span></div>
+        <div class="row"><span class="label">ISO</span><span class="value">ISO 400</span></div>
+        <div class="row"><span class="label">露出補正</span><span class="value">±0.0 EV</span></div>
+        <div class="row"><span class="label">焦点距離</span><span class="value">35 mm（35mm換算 52 mm）</span></div>
+        <div class="row"><span class="label">解像度</span><span class="value">4288 × 2848</span></div>
+        <div class="row"><span class="label">ファイルサイズ</span><span class="value">4.25 MB</span></div>
+        <div class="row"><span class="label">保存先</span><span class="value">Pictures/KxLive/KxLive_20261226_101530.jpg</span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
