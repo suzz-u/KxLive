@@ -4,22 +4,31 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- camera body -->
+    <!-- pentaprism hump -->
     <path
-        android:pathData="M31,43 L37,43 L41,36 L67,36 L71,43 L77,43 Q81,43 81,47 L81,72 Q81,76 77,76 L31,76 Q27,76 27,72 L27,47 Q27,43 31,43 Z"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3.2"
-        android:strokeLineJoin="round"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000" />
-    <!-- lens -->
+        android:fillColor="#0A0C10"
+        android:pathData="M44,42 L47,34 Q48,31.5 51,31.5 H57 Q60,31.5 61,34 L64,42 Z" />
+    <!-- shutter button -->
     <path
-        android:pathData="M54,49 A12,12 0 1,0 54.01,49 Z"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3.2"
-        android:fillColor="#00000000" />
-    <!-- record dot -->
+        android:fillColor="#0A0C10"
+        android:pathData="M67,42 V39 Q67,36.5 69.5,36.5 H75.5 Q78,36.5 78,39 V42 Z" />
+    <!-- camera body with lens cut-out -->
     <path
-        android:pathData="M54,57 A4,4 0 1,0 54.01,57 Z"
-        android:fillColor="#E5484D" />
+        android:fillColor="#0A0C10"
+        android:fillType="evenOdd"
+        android:pathData="M35,42 H73 A7,7 0 0,1 80,49 V69 A7,7 0 0,1 73,76 H35 A7,7 0 0,1 28,69 V49 A7,7 0 0,1 35,42 Z M54,44.8 A14.2,14.2 0 1,0 54,73.2 A14.2,14.2 0 1,0 54,44.8 Z" />
+    <!-- lens ring -->
+    <path
+        android:strokeColor="#F4F6F9"
+        android:strokeWidth="3.4"
+        android:fillColor="#00000000"
+        android:pathData="M43.8,59 A10.2,10.2 0 1,0 64.2,59 A10.2,10.2 0 1,0 43.8,59 Z" />
+    <!-- lens center -->
+    <path
+        android:fillColor="#F4F6F9"
+        android:pathData="M51.2,59 A2.8,2.8 0 1,0 56.8,59 A2.8,2.8 0 1,0 51.2,59 Z" />
+    <!-- AF lamp -->
+    <path
+        android:fillColor="#F4F6F9"
+        android:pathData="M34.7,50.5 A2.3,2.3 0 1,0 39.3,50.5 A2.3,2.3 0 1,0 34.7,50.5 Z" />
 </vector>
