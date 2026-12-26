@@ -147,6 +147,7 @@ data class UiState(
     val cameraPhotos: List<CameraPhoto> = emptyList(),
     val cameraPhotosLoading: Boolean = false,
     val cameraPhotosLoaded: Boolean = false,
+    val cameraPhotosDeleting: Boolean = false,
     val cameraImporting: Boolean = false,
     val cameraImportDone: Int = 0,
     val cameraImportTotal: Int = 0,

@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -53,12 +54,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 
 /** 接続した PTP カメラのストレージにある写真を一覧し、選んだものを端末に取り込む画面。 */
 @Composable
 fun CameraImportScreen(vm: MainViewModel, state: UiState, onClose: () -> Unit) {
     var selected by remember { mutableStateOf(setOf<String>()) }
     var wasImporting by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var wasDeleting by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         vm.loadCameraPhotos()
@@ -69,6 +73,21 @@ fun CameraImportScreen(vm: MainViewModel, state: UiState, onClose: () -> Unit) {
             selected = emptySet()
         }
         wasImporting = state.cameraImporting
+    }
+
+    LaunchedEffect(state.cameraPhotosDeleting) {
+        if (wasDeleting && !state.cameraPhotosDeleting) {
+            confirmDelete = false
+        }
+        wasDeleting = state.cameraPhotosDeleting
+    }
+
+    // 削除や再読み込みで一覧から消えた写真は選択から外す
+    LaunchedEffect(state.cameraPhotos) {
+        val keys = state.cameraPhotos.map { it.key }.toSet()
+        if (selected.any { it !in keys }) {
+            selected = selected.intersect(keys)
+        }
     }
 
     BackHandler { onClose() }
@@ -160,7 +179,7 @@ fun CameraImportScreen(vm: MainViewModel, state: UiState, onClose: () -> Unit) {
                             vm = vm,
                             photo = photo,
                             selected = isSelected,
-                            enabled = !state.cameraImporting,
+                            enabled = !state.cameraImporting && !state.cameraPhotosDeleting,
                             onClick = {
                                 selected = if (isSelected) selected - photo.key else selected + photo.key
                             },
@@ -173,16 +192,31 @@ fun CameraImportScreen(vm: MainViewModel, state: UiState, onClose: () -> Unit) {
         Column(Modifier.fillMaxWidth().background(KxBlack)) {
             KxHairline()
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                KxPrimaryButton(
-                    text = "取り込む（${selected.size}枚）",
-                    onClick = {
-                        val chosen = state.cameraPhotos.filter { it.key in selected }
-                        if (chosen.isNotEmpty()) vm.importCameraPhotos(chosen)
-                    },
-                    enabled = selected.isNotEmpty() && !state.cameraImporting,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(vertical = 11.dp),
-                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (selected.isNotEmpty()) {
+                        KxSecondaryButton(
+                            text = "カメラから削除",
+                            icon = Icons.Outlined.Delete,
+                            onClick = { confirmDelete = true },
+                            enabled = !state.cameraImporting && !state.cameraPhotosDeleting,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
+                        )
+                    }
+                    KxPrimaryButton(
+                        text = "取り込む（${selected.size}枚）",
+                        onClick = {
+                            val chosen = state.cameraPhotos.filter { it.key in selected }
+                            if (chosen.isNotEmpty()) vm.importCameraPhotos(chosen)
+                        },
+                        enabled = selected.isNotEmpty() && !state.cameraImporting && !state.cameraPhotosDeleting,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(vertical = 11.dp),
+                    )
+                }
                 if (state.cameraImporting) {
                     Spacer(Modifier.height(10.dp))
                     val total = state.cameraImportTotal.coerceAtLeast(1)
@@ -216,6 +250,50 @@ fun CameraImportScreen(vm: MainViewModel, state: UiState, onClose: () -> Unit) {
                         trackColor = Color(0x1FFFFFFF),
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)),
                     )
+                }
+            }
+        }
+    }
+
+    if (confirmDelete) {
+        val count = selected.size
+        Dialog(onDismissRequest = { if (!state.cameraPhotosDeleting) confirmDelete = false }) {
+            KxDialogSurface {
+                Column(Modifier.padding(20.dp)) {
+                    Text(
+                        "選んだ写真を削除しますか？",
+                        color = KxText,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "カメラ内の写真を ${count} 枚削除します。元に戻せません。",
+                        color = KxTextDim,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.weight(1f))
+                        KxTextButton(
+                            text = "キャンセル",
+                            onClick = { confirmDelete = false },
+                            enabled = !state.cameraPhotosDeleting,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        KxPrimaryButton(
+                            text = if (state.cameraPhotosDeleting) "削除中…" else "削除する",
+                            onClick = {
+                                val chosen = state.cameraPhotos.filter { it.key in selected }
+                                if (chosen.isNotEmpty() && !state.cameraPhotosDeleting) {
+                                    vm.deleteCameraPhotos(chosen)
+                                }
+                            },
+                            enabled = !state.cameraPhotosDeleting && count > 0,
+                        )
+                    }
                 }
             }
         }

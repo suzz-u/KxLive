@@ -28,7 +28,9 @@
   .t9::before { background: linear-gradient(168deg, #14101c 0%, #2c2140 44%, #5e4a86 70%, #c2b6e0 100%); }
   .check { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: #4FD3F7; display: flex; align-items: center; justify-content: center; }
   .bottom { border-top: 1px solid rgba(255,255,255,.06); padding: 12px 16px 28px; flex: none; }
-  .btn { width: 100%; padding: 11px 18px; border-radius: 13px; background: #4FD3F7; color: #04202B; font-size: 14px; line-height: 18px; font-weight: 600; text-align: center; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .btn { flex: 1; padding: 11px 18px; border-radius: 13px; background: #4FD3F7; color: #04202B; font-size: 14px; line-height: 18px; font-weight: 600; text-align: center; }
+  .btn2 { flex: none; display: flex; align-items: center; gap: 6px; padding: 11px 12px; border-radius: 12px; background: #1C2028; border: 1px solid rgba(255,255,255,.14); color: #F4F6F9; font-size: 13px; line-height: 17px; font-weight: 500; }
 </style>
 </head>
 <body>
@@ -57,7 +59,13 @@
       <div class="thumb t9"></div>
     </div>
     <div class="bottom">
-      <div class="btn">取り込む（2枚）</div>
+      <div class="row">
+        <span class="btn2">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F4F6F9" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6.5 7l1 12.5h9L17 7"/><path d="M10 11v5M14 11v5"/></svg>
+          カメラから削除
+        </span>
+        <span class="btn">取り込む（2枚）</span>
+      </div>
     </div>
   </div>
 </body>

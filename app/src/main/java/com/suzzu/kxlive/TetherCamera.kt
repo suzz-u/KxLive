@@ -51,9 +51,11 @@ data class CameraPhoto(
     val key: String get() = "$storageId:$handle"
 }
 
-/** カメラのストレージにある既存の写真を一覧・取得できるカメラ。 */
+/** カメラのストレージにある既存の写真を一覧・取得・削除できるカメラ。 */
 interface CameraImport {
     fun listPhotos(): List<CameraPhoto>
     fun loadThumbnail(photo: CameraPhoto): ByteArray?
     fun downloadPhoto(photo: CameraPhoto): ByteArray
+    /** カメラのストレージから写真を削除する。 */
+    fun deletePhoto(photo: CameraPhoto)
 }

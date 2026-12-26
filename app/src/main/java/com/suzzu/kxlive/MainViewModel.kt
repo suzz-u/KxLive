@@ -632,7 +632,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadCameraPhotos() {
         val s = _state.value
-        if (!s.connected || s.cameraPhotosLoading) return
+        if (!s.connected || s.cameraPhotosLoading || s.cameraPhotosDeleting) return
         val imp = camera as? CameraImport
         if (imp == null) {
             _state.update {
@@ -692,7 +692,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun importCameraPhotos(photos: List<CameraPhoto>) {
         val s = _state.value
-        if (!s.connected || s.cameraImporting || photos.isEmpty()) return
+        if (!s.connected || s.cameraImporting || s.cameraPhotosDeleting || photos.isEmpty()) return
         val imp = camera as? CameraImport
         if (imp == null) {
             _state.update { it.copy(notice = "このカメラはカメラ内の写真の取り込みに対応していません") }
@@ -738,6 +738,62 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update {
                     it.copy(
                         cameraImporting = false,
+                        notice = msg ?: it.notice,
+                    )
+                }
+            }
+        }
+    }
+
+    /** カメラ内の写真をカメラのストレージから削除する。 */
+    fun deleteCameraPhotos(photos: List<CameraPhoto>) {
+        val s = _state.value
+        if (!s.connected || s.cameraImporting || s.cameraPhotosDeleting || photos.isEmpty()) return
+        val imp = camera as? CameraImport
+        if (imp == null) {
+            _state.update { it.copy(notice = "このカメラはカメラ内の写真の削除に対応していません") }
+            return
+        }
+        _state.update { it.copy(cameraPhotosDeleting = true, notice = null) }
+        log("カメラから ${photos.size} 枚を削除します")
+        viewModelScope.launch(cameraDispatcher) {
+            val deleted = mutableListOf<CameraPhoto>()
+            var failed = 0
+            var lastError: String? = null
+            try {
+                for (photo in photos) {
+                    if (!_state.value.connected || (camera as? CameraImport) !== imp) break
+                    try {
+                        imp.deletePhoto(photo)
+                        deleted.add(photo)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        failed++
+                        lastError = e.message ?: e.javaClass.simpleName
+                        log("カメラからの削除失敗 (${photo.name}): ${e.message}")
+                    }
+                }
+            } finally {
+                val msg = when {
+                    deleted.isNotEmpty() && failed > 0 ->
+                        "${deleted.size} 枚を削除しました（$failed 枚は失敗: $lastError）"
+                    failed > 0 -> "カメラから削除できませんでした: $lastError"
+                    deleted.isNotEmpty() -> "${deleted.size} 枚を削除しました"
+                    else -> null
+                }
+                if (deleted.isNotEmpty() || failed > 0) {
+                    log("カメラからの削除完了: ${deleted.size} 枚${if (failed > 0) " (失敗 $failed 枚)" else ""}")
+                }
+                val deletedKeys = deleted.map { it.key }.toSet()
+                _state.update {
+                    it.copy(
+                        cameraPhotosDeleting = false,
+                        cameraPhotos = if (deletedKeys.isEmpty()) {
+                            it.cameraPhotos
+                        } else {
+                            it.cameraPhotos.filterNot { photo -> photo.key in deletedKeys }
+                        },
                         notice = msg ?: it.notice,
                     )
                 }

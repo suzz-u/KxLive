@@ -124,6 +124,7 @@ class PtpCamera(
         private const val OC_GET_OBJECT_INFO = 0x1008
         private const val OC_GET_OBJECT = 0x1009
         private const val OC_GET_THUMB = 0x100A
+        private const val OC_DELETE_OBJECT = 0x100B
         private const val OC_GET_PARTIAL_OBJECT = 0x101B
         private const val OC_INITIATE_CAPTURE = 0x101C
         private const val OC_GET_DEVICE_PROP_VALUE = 0x1015
@@ -138,6 +139,7 @@ class PtpCamera(
         private const val DPC_SONY_SHUTTER_FULL = 0xD2C2
 
         private const val EOS_GET_PARTIAL_OBJECT = 0x9107
+        private const val EOS_DELETE_OBJECT = 0x9105
         private const val EOS_REMOTE_RELEASE = 0x910F
         private const val EOS_SET_REMOTE_MODE = 0x9114
         private const val EOS_SET_EVENT_MODE = 0x9115
@@ -843,6 +845,43 @@ class PtpCamera(
             directTransfer = false,
         )
         return downloadObject(obj)
+    }
+
+    override fun deletePhoto(photo: CameraPhoto) {
+        if (!sessionOpen) throw PtpException(0, "カメラに接続されていません")
+        val attempts = mutableListOf<Pair<String, Int>>()
+        if (ops.contains(EOS_DELETE_OBJECT)) attempts.add("EOS DeleteObject" to EOS_DELETE_OBJECT)
+        if (ops.contains(OC_DELETE_OBJECT)) attempts.add("DeleteObject" to OC_DELETE_OBJECT)
+        if (attempts.isEmpty()) {
+            throw PtpException(0, "このカメラは写真の削除に対応していません")
+        }
+        var lastError: PtpException? = null
+        for ((label, opcode) in attempts) {
+            val r = try {
+                bot.transact(opcode, intArrayOf(photo.handle))
+            } catch (e: Exception) {
+                lastError = if (e is PtpException) e else PtpException(0, e.message ?: "削除に失敗しました")
+                log("$label 例外: ${e.message}")
+                continue
+            }
+            if (r.isOk) {
+                log("カメラから削除しました: ${photo.name} ($label)")
+                knownHandles[photo.storageId]?.remove(photo.handle)
+                objectQueue.removeAll { it.handle == photo.handle }
+                return
+            }
+            lastError = PtpException(r.code, "$label 失敗 (0x%04X)".format(r.code))
+            log("$label 失敗: 0x%04X".format(r.code))
+        }
+        val err = lastError ?: PtpException(0, "削除に失敗しました")
+        val message = when (err.code) {
+            0x2005 -> "このカメラは写真の削除に対応していません"
+            0x2009 -> "写真が見つかりませんでした"
+            0x200D -> "保護された写真は削除できません"
+            0x200F -> "カメラが削除を許可しませんでした（カードが書き込み禁止の可能性があります）"
+            else -> err.message ?: "削除に失敗しました"
+        }
+        throw PtpException(err.code, message)
     }
 
     // ---- 電池残量 (標準 PTP プロパティ 0x5001) ----
