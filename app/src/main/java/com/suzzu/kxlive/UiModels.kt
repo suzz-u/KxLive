@@ -94,6 +94,8 @@ data class ImageFrame(
     val inGallery: Boolean,
     val byteCount: Int,
     val details: List<PhotoDetail> = emptyList(),
+    /** 低解像度のプレビュー表示中 (フル解像度の写真が届くと差し替わる)。 */
+    val isPreview: Boolean = false,
 )
 
 data class UpdateInfo(

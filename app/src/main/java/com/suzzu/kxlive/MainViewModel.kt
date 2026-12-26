@@ -733,6 +733,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     if (res.notice != null) {
                         _state.update { it.copy(notice = res.notice) }
                     }
+                    if (res.previewJpeg != null) {
+                        try {
+                            val frame = processPreview(res.previewJpeg)
+                            log("プレビューを表示しました (${res.previewJpeg.size} bytes)")
+                            _state.update { it.copy(image = frame) }
+                        } catch (e: Exception) {
+                            log("プレビュー表示失敗: ${e.message}")
+                        }
+                    }
                     if (res.jpeg != null) {
                         try {
                             val frame = processImage(res.jpeg)
@@ -805,6 +814,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    private fun processPreview(bytes: ByteArray): ImageFrame {
+        if (bytes.size < 4) throw PentaxException("プレビューが空です (${bytes.size} bytes)")
+        val bitmap = decodeBitmap(bytes)
+            ?: throw PentaxException("プレビューをデコードできませんでした (${bytes.size} bytes)")
+        imageSeq++
+        return ImageFrame(
+            id = imageSeq,
+            bitmap = bitmap,
+            width = bitmap.width,
+            height = bitmap.height,
+            savedName = null,
+            inGallery = false,
+            byteCount = bytes.size,
+            details = emptyList(),
+            isPreview = true,
+        )
     }
 
     private fun processImage(bytes: ByteArray): ImageFrame {

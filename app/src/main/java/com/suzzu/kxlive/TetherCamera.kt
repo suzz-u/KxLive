@@ -3,6 +3,8 @@ package com.suzzu.kxlive
 data class PollResult(
     val info: CameraInfo? = null,
     val jpeg: ByteArray? = null,
+    /** 低解像度のプレビュー。フル解像度の JPEG より先に画面へ出すために使う。 */
+    val previewJpeg: ByteArray? = null,
     val notice: String? = null,
     val captureFinished: Boolean = false,
 )

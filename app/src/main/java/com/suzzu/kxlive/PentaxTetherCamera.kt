@@ -5,9 +5,17 @@ class PentaxTetherCamera(
     private val log: (String) -> Unit,
 ) : TetherCamera, ExposureControl, ShootingControl {
 
+    companion object {
+        // pkTriggerCord の PSLR_BUF_PREVIEW (低解像度プレビュー) と、その取得手順
+        private const val PREVIEW_BUFFER_TYPE = 8
+        private const val PREVIEW_RESOLUTION = 4
+    }
+
     override var name: String = "PENTAX"
         private set
     private var failedBufferMask = 0
+    /** プレビューを取得済みのバッファ番号。同じバッファで二度取得しない。 */
+    private var previewShownBufno = -1
 
     override fun open(): CameraInfo? {
         val st = cam.connect()
@@ -82,11 +90,29 @@ class PentaxTetherCamera(
         val info = toCameraInfo(st)
         val mask = st.bufmask and 0xFFFF
         if (mask == 0 || mask == failedBufferMask) {
-            if (mask == 0) failedBufferMask = 0
+            if (mask == 0) {
+                failedBufferMask = 0
+                previewShownBufno = -1
+            }
             return PollResult(info = info)
         }
         val bufno = Integer.numberOfTrailingZeros(mask)
         val bufferType = 2 + st.jpegQualityHw.coerceIn(0, 3)
+
+        // まず低解像度のプレビューを読み出して、すぐ画面に出せるようにする
+        if (previewShownBufno != bufno) {
+            previewShownBufno = bufno
+            onBusy(true)
+            val previewBytes = runCatching {
+                cam.downloadBuffer(bufno, PREVIEW_BUFFER_TYPE, PREVIEW_RESOLUTION)
+            }.onFailure {
+                log("プレビュー取得失敗: ${it.message}")
+            }.getOrNull()
+            if (previewBytes != null && previewBytes.isNotEmpty()) {
+                return PollResult(info = info, previewJpeg = previewBytes)
+            }
+        }
+
         onBusy(true)
         try {
             val bytes = downloadWithRetry(bufno, bufferType, st.jpegResolution)
@@ -94,10 +120,12 @@ class PentaxTetherCamera(
                 .onFailure { log("バッファ削除失敗: ${it.message}") }
                 .isSuccess
             failedBufferMask = if (deleted) 0 else mask
+            previewShownBufno = -1
             return PollResult(info = info, jpeg = bytes, captureFinished = true)
         } catch (e: Exception) {
             log("画像取り込み失敗: ${e.message}")
             failedBufferMask = mask
+            previewShownBufno = -1
             return PollResult(
                 info = info,
                 notice = "画像の取り込みに失敗しました: ${e.message ?: e.javaClass.simpleName}",

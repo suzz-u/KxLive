@@ -126,9 +126,11 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
     LaunchedEffect(image?.id) {
         zoom = 1f
         offset = Offset.Zero
-        if (image != null) {
+        if (image != null && !image.isPreview) {
             savedBadge = true
             delay(2000)
+            savedBadge = false
+        } else {
             savedBadge = false
         }
     }
@@ -404,7 +406,7 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                 )
                 MonitorMenu(
                     state = state,
-                    hasImage = image != null,
+                    hasImage = image != null && !image.isPreview,
                     gridOn = gridOn,
                     onOpenTimer = { menuOpen = false; showTimerDialog = true },
                     onOpenExposure = {
@@ -413,7 +415,7 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                     },
                     onShowDetails = {
                         menuOpen = false
-                        if (image != null) showDetails = true
+                        if (image != null && !image.isPreview) showDetails = true
                     },
                     onToggleGrid = { menuOpen = false; gridOn = !gridOn },
                     onShowLogs = { menuOpen = false; onShowLogs() },
@@ -1305,7 +1307,7 @@ private fun MonitorBottomDock(
                     tint = if (state.selfTimerSeconds > 0 || state.intervalRunning) KxAccent else Color(0xD9FFFFFF),
                     background = Color.Transparent,
                 )
-                if (image != null) {
+                if (image != null && !image.isPreview) {
                     KxIconButton(
                         icon = Icons.Outlined.Info,
                         contentDescription = "写真の詳細",
@@ -1384,7 +1386,7 @@ private fun MonitorRightDock(
                 tint = if (state.selfTimerSeconds > 0 || state.intervalRunning) KxAccent else Color(0xD9FFFFFF),
                 background = Color.Transparent,
             )
-            if (image != null) {
+            if (image != null && !image.isPreview) {
                 KxIconButton(
                     icon = Icons.Outlined.Info,
                     contentDescription = "写真の詳細",
