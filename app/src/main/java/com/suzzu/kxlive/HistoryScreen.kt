@@ -13,12 +13,14 @@ import android.provider.MediaStore
 import android.util.LruCache
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,9 +35,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,6 +85,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 
 private data class HistoryPhoto(
@@ -443,6 +447,10 @@ private fun HistoryGrid(
     val visible = photos?.let { list ->
         if (favoritesOnly) list.filter { it.name in favorites } else list
     }
+    val today = remember { LocalDate.now() }
+    val groups = remember(visible, today) {
+        visible?.let { groupHistoryByDay(it, today) }.orEmpty()
+    }
     Column(
         Modifier.fillMaxSize().background(KxBlack).systemBarsPadding(),
     ) {
@@ -515,19 +523,110 @@ private fun HistoryGrid(
             }
             photos.isEmpty() -> EmptyHistory(error, favoritesOnly = false)
             visible.isNullOrEmpty() -> EmptyHistory(error = null, favoritesOnly = true)
-            else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 104.dp),
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                itemsIndexed(visible ?: emptyList(), key = { _, photo -> photo.key }) { _, photo ->
-                    HistoryThumb(photo = photo, onClick = { onOpen(photo) })
+            else -> HistoryDayList(
+                groups = groups,
+                onOpen = onOpen,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HistoryDayList(
+    groups: List<HistoryDayGroup>,
+    onOpen: (HistoryPhoto) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val spacing = 6.dp
+        val columns = ((maxWidth - 24.dp + spacing) / (104.dp + spacing)).toInt().coerceAtLeast(1)
+        LazyColumn(
+            contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            groups.forEach { group ->
+                stickyHeader(key = "header:${group.date}") {
+                    DayHeader(label = group.label, count = group.photos.size)
+                }
+                val rows = group.photos.chunked(columns)
+                itemsIndexed(
+                    rows,
+                    key = { rowIndex, _ -> "row:${group.date}:$rowIndex" },
+                ) { _, row ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(spacing),
+                    ) {
+                        row.forEach { photo ->
+                            HistoryThumb(
+                                photo = photo,
+                                onClick = { onOpen(photo) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(columns - row.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DayHeader(label: String, count: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(KxBlack)
+            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            color = KxText,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            "${count} 枚",
+            color = KxTextDim,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            fontWeight = FontWeight.Medium,
+            style = KxNumberStyle,
+        )
+    }
+}
+
+private data class HistoryDayGroup(
+    val date: LocalDate,
+    val label: String,
+    val photos: List<HistoryPhoto>,
+)
+
+/** 写真を撮影日ごとのまとまりに分ける (並び順は元の新しい順のまま)。 */
+private fun groupHistoryByDay(photos: List<HistoryPhoto>, today: LocalDate): List<HistoryDayGroup> {
+    val zone = ZoneId.systemDefault()
+    val groups = LinkedHashMap<LocalDate, MutableList<HistoryPhoto>>()
+    for (photo in photos) {
+        val day = Instant.ofEpochMilli(photo.dateMs).atZone(zone).toLocalDate()
+        groups.getOrPut(day) { mutableListOf() }.add(photo)
+    }
+    return groups.map { (day, list) ->
+        HistoryDayGroup(day, historyDayLabel(day, today), list)
+    }
+}
+
+private fun historyDayLabel(day: LocalDate, today: LocalDate): String = when {
+    day == today -> "今日"
+    day == today.minusDays(1) -> "昨日"
+    day.year == today.year -> "${day.monthValue}月${day.dayOfMonth}日"
+    else -> "${day.year}年${day.monthValue}月${day.dayOfMonth}日"
 }
 
 @Composable
@@ -572,7 +671,7 @@ private fun EmptyHistory(error: String?, favoritesOnly: Boolean = false) {
 }
 
 @Composable
-private fun HistoryThumb(photo: HistoryPhoto, onClick: () -> Unit) {
+private fun HistoryThumb(photo: HistoryPhoto, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val bitmap by produceState<Bitmap?>(
         initialValue = HistoryStore.cachedThumb(photo.key),
@@ -583,7 +682,7 @@ private fun HistoryThumb(photo: HistoryPhoto, onClick: () -> Unit) {
         }
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .aspectRatio(1f)
             .clip(RoundedCornerShape(10.dp))
             .background(KxSurface)
