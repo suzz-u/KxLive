@@ -9,6 +9,10 @@ class PentaxTetherCamera(
         // pkTriggerCord の PSLR_BUF_PREVIEW (低解像度プレビュー) と、その取得手順
         private const val PREVIEW_BUFFER_TYPE = 8
         private const val PREVIEW_RESOLUTION = 4
+
+        // pkTriggerCord の pslr_buffer_type: PEF=0, DNG=1
+        private const val RAW_BUFFER_PEF = 0
+        private const val RAW_BUFFER_DNG = 1
     }
 
     override var name: String = "PENTAX"
@@ -117,11 +121,25 @@ class PentaxTetherCamera(
         try {
             val bytes = when {
                 st.imageFormat != 0 -> {
-                    // RAW / RAW+ は JPEG バッファがないため、RAW に内蔵されたプレビュー画像を使う
-                    val preview = previewFor(bufno)
-                        ?: throw PentaxException("RAW のプレビュー画像を取得できませんでした")
-                    log("RAW のプレビュー画像を表示します (${preview.size} bytes)")
-                    preview
+                    // RAW / RAW+ は RAW バッファから内蔵のフル解像度 JPEG プレビューを取り出す
+                    val fullPreview = try {
+                        val rawType = if (st.rawFormat == 1) RAW_BUFFER_DNG else RAW_BUFFER_PEF
+                        val raw = downloadWithRetry(bufno, rawType, st.jpegResolution)
+                        RawPreview.extractFullJpeg(raw)
+                    } catch (e: Exception) {
+                        log("RAW バッファの取得に失敗: ${e.message}")
+                        null
+                    }
+                    if (fullPreview != null) {
+                        log("RAW の内蔵プレビューを取り出しました (${fullPreview.size} bytes)")
+                        fullPreview
+                    } else {
+                        // フル解像度プレビューが取れないときだけ、低解像度のプレビューを使う
+                        val preview = previewFor(bufno)
+                            ?: throw PentaxException("RAW のプレビュー画像を取得できませんでした")
+                        log("RAW の低解像度プレビューを表示します (${preview.size} bytes)")
+                        preview
+                    }
                 }
                 else -> {
                     try {
