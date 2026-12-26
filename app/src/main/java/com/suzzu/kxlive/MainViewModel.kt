@@ -59,6 +59,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var intervalJob: Job? = null
     private var captureStartedAt = 0L
     private var imageSeq = 0L
+    private var rememberedCamera: RememberedCamera? = null
 
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -103,7 +104,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         refreshDevices()
         _state.update { it.copy(settings = SettingsStore.load(application)) }
+        rememberedCamera = SettingsStore.loadRememberedCamera(application)
         checkForUpdate(userInitiated = false)
+        tryAutoConnect()
+    }
+
+    /** 最後に使ったカメラが接続されていて自動接続が有効なら、自動で接続を試す。 */
+    private fun tryAutoConnect() {
+        val s = _state.value
+        if (!s.settings.autoConnect) return
+        if (s.connected || s.connecting || s.permissionPending) return
+        val remembered = rememberedCamera ?: return
+        val cand = s.candidates.firstOrNull {
+            it.canTether &&
+                it.device.vendorId == remembered.vendorId &&
+                it.device.productId == remembered.productId
+        } ?: return
+        log("最後に使ったカメラに自動接続します (${cand.label})")
+        connectTo(cand.device)
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
@@ -142,11 +160,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onUsbAttached(device: UsbDevice?) {
         refreshDevices()
         if (_state.value.connected || _state.value.connecting || _state.value.permissionPending) return
-        val target = device ?: _state.value.candidates.firstOrNull { it.canTether }?.device ?: return
-        val cand = _state.value.candidates.firstOrNull { it.device.deviceId == target.deviceId } ?: return
-        if (cand.canTether) {
-            connectTo(target)
-        }
+        val target = device ?: return
+        if (!_state.value.settings.autoConnect) return
+        val remembered = rememberedCamera ?: return
+        if (target.vendorId != remembered.vendorId || target.productId != remembered.productId) return
+        val cand = candidateFor(target)
+        if (!cand.canTether) return
+        log("USB 接続を検出しました。自動で接続します (${cand.label})")
+        connectTo(target)
     }
 
     fun connectTo(device: UsbDevice) {
@@ -243,6 +264,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 camera = tether
                 val info = tether.open()
                 launchMonitor(tether)
+                rememberedCamera = RememberedCamera(device.vendorId, device.productId)
+                SettingsStore.saveRememberedCamera(getApplication<Application>(), device.vendorId, device.productId)
+                log("使用したカメラを記憶しました (VID %04X PID %04X)".format(device.vendorId, device.productId))
                 _state.update {
                     it.copy(
                         connected = true,

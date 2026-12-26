@@ -175,18 +175,32 @@ fun DisplaySettingsScreen(state: UiState, vm: MainViewModel, onClose: () -> Unit
             Spacer(Modifier.height(8.dp))
             SettingSurface {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
-                    SoundRow(
+                    ToggleRow(
                         title = "シャッター音",
                         desc = "シャッターを押したときに音を鳴らします",
                         checked = settings.shutterSound,
                         onCheckedChange = { v -> vm.updateSettings { it.copy(shutterSound = v) } },
                     )
                     KxHairline()
-                    SoundRow(
+                    ToggleRow(
                         title = "バイブ",
                         desc = "シャッターを押したときに振動します",
                         checked = settings.vibration,
                         onCheckedChange = { v -> vm.updateSettings { it.copy(vibration = v) } },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            KxSectionLabel("接続")
+            Spacer(Modifier.height(8.dp))
+            SettingSurface {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    ToggleRow(
+                        title = "自動で接続",
+                        desc = "最後に使ったカメラに、起動時や USB 接続時に自動でつなぎます",
+                        checked = settings.autoConnect,
+                        onCheckedChange = { v -> vm.updateSettings { it.copy(autoConnect = v) } },
                     )
                 }
             }
@@ -210,7 +224,7 @@ private fun SettingSurface(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun SoundRow(
+private fun ToggleRow(
     title: String,
     desc: String,
     checked: Boolean,
