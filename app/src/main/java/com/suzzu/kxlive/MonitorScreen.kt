@@ -989,7 +989,7 @@ private fun MonitorMenu(
             .padding(top = 52.dp, end = 10.dp)
             .width(232.dp)
             .clip(shape)
-            .background(Color(0xF5161A21))
+            .background(Color(0xFF161A21))
             .border(1.dp, Color(0x14FFFFFF), shape)
             .padding(vertical = 6.dp),
     ) {
