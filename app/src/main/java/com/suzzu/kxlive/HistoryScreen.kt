@@ -40,6 +40,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Pause
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -244,17 +246,47 @@ private object HistoryStore {
     }
 }
 
+/** お気に入りにした写真を端末に保存する (写真のファイル名で記憶する)。 */
+private object FavoriteStore {
+    private const val PREFS_NAME = "kx_history_favorites"
+    private const val KEY_NAMES = "names"
+
+    fun load(context: Context): Set<String> =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getStringSet(KEY_NAMES, emptySet())
+            ?.toSet()
+            ?: emptySet()
+
+    fun save(context: Context, names: Set<String>) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_NAMES, names)
+            .apply()
+    }
+}
+
 @Composable
 fun HistoryScreen(onClose: () -> Unit) {
     val context = LocalContext.current
     var photos by remember { mutableStateOf<List<HistoryPhoto>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    var favorites by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var favoritesOnly by remember { mutableStateOf(false) }
     var reloadToken by remember { mutableIntStateOf(0) }
+
+    fun updateFavorite(photo: HistoryPhoto, favorite: Boolean) {
+        val next = if (favorite) favorites + photo.name else favorites - photo.name
+        if (next != favorites) {
+            favorites = next
+            FavoriteStore.save(context, next)
+        }
+    }
 
     LaunchedEffect(reloadToken) {
         photos = null
         error = null
+        favorites = withContext(Dispatchers.IO) { FavoriteStore.load(context) }
         withContext(Dispatchers.IO) { runCatching { HistoryStore.loadPhotos(context) } }
             .onSuccess { photos = it }
             .onFailure {
@@ -273,16 +305,27 @@ fun HistoryScreen(onClose: () -> Unit) {
         HistoryViewer(
             photos = loaded,
             initialIndex = index.coerceIn(0, loaded.lastIndex),
+            favorites = favorites,
+            onToggleFavorite = { photo -> updateFavorite(photo, photo.name !in favorites) },
             onBack = { viewerIndex = null },
             onPhotoDeleted = { deleted ->
                 photos = photos?.filterNot { it.key == deleted.key }
+                if (deleted.name in favorites) {
+                    updateFavorite(deleted, false)
+                }
             },
         )
     } else {
         HistoryGrid(
             photos = loaded,
             error = error,
-            onOpen = { viewerIndex = it },
+            favorites = favorites,
+            favoritesOnly = favoritesOnly,
+            onChangeFavoritesOnly = { favoritesOnly = it },
+            onOpen = { photo ->
+                val target = loaded?.indexOfFirst { it.key == photo.key } ?: -1
+                if (target >= 0) viewerIndex = target
+            },
             onClose = onClose,
             onReload = { reloadToken++ },
         )
@@ -295,8 +338,18 @@ fun HistoryViewerOverlay(initialIndex: Int, onClose: () -> Unit) {
     val context = LocalContext.current
     var photos by remember { mutableStateOf<List<HistoryPhoto>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var favorites by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    fun updateFavorite(photo: HistoryPhoto, favorite: Boolean) {
+        val next = if (favorite) favorites + photo.name else favorites - photo.name
+        if (next != favorites) {
+            favorites = next
+            FavoriteStore.save(context, next)
+        }
+    }
 
     LaunchedEffect(Unit) {
+        favorites = withContext(Dispatchers.IO) { FavoriteStore.load(context) }
         withContext(Dispatchers.IO) { runCatching { HistoryStore.loadPhotos(context) } }
             .onSuccess { photos = it }
             .onFailure {
@@ -312,9 +365,14 @@ fun HistoryViewerOverlay(initialIndex: Int, onClose: () -> Unit) {
         HistoryViewer(
             photos = loaded,
             initialIndex = initialIndex.coerceIn(0, loaded.lastIndex),
+            favorites = favorites,
+            onToggleFavorite = { photo -> updateFavorite(photo, photo.name !in favorites) },
             onBack = onClose,
             onPhotoDeleted = { deleted ->
                 photos = photos?.filterNot { it.key == deleted.key }
+                if (deleted.name in favorites) {
+                    updateFavorite(deleted, false)
+                }
             },
         )
     } else {
@@ -375,10 +433,16 @@ fun HistoryViewerOverlay(initialIndex: Int, onClose: () -> Unit) {
 private fun HistoryGrid(
     photos: List<HistoryPhoto>?,
     error: String?,
-    onOpen: (Int) -> Unit,
+    favorites: Set<String>,
+    favoritesOnly: Boolean,
+    onChangeFavoritesOnly: (Boolean) -> Unit,
+    onOpen: (HistoryPhoto) -> Unit,
     onClose: () -> Unit,
     onReload: () -> Unit,
 ) {
+    val visible = photos?.let { list ->
+        if (favoritesOnly) list.filter { it.name in favorites } else list
+    }
     Column(
         Modifier.fillMaxSize().background(KxBlack).systemBarsPadding(),
     ) {
@@ -406,7 +470,7 @@ private fun HistoryGrid(
             )
             if (photos != null && photos.isNotEmpty()) {
                 Text(
-                    "${photos.size} 枚",
+                    "${visible?.size ?: 0} 枚",
                     color = KxTextDim,
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
@@ -426,11 +490,31 @@ private fun HistoryGrid(
             )
         }
         KxHairline()
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KxOptionChip(
+                label = "すべて",
+                selected = !favoritesOnly,
+                enabled = true,
+                onClick = { onChangeFavoritesOnly(false) },
+            )
+            KxOptionChip(
+                label = "お気に入り",
+                selected = favoritesOnly,
+                enabled = true,
+                onClick = { onChangeFavoritesOnly(true) },
+            )
+        }
+        KxHairline()
         when {
             photos == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(26.dp), color = KxAccent, strokeWidth = 2.dp)
             }
-            photos.isEmpty() -> EmptyHistory(error)
+            photos.isEmpty() -> EmptyHistory(error, favoritesOnly = false)
+            visible.isNullOrEmpty() -> EmptyHistory(error = null, favoritesOnly = true)
             else -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 104.dp),
                 contentPadding = PaddingValues(12.dp),
@@ -438,8 +522,8 @@ private fun HistoryGrid(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                itemsIndexed(photos, key = { _, photo -> photo.key }) { index, photo ->
-                    HistoryThumb(photo = photo, onClick = { onOpen(index) })
+                itemsIndexed(visible ?: emptyList(), key = { _, photo -> photo.key }) { _, photo ->
+                    HistoryThumb(photo = photo, onClick = { onOpen(photo) })
                 }
             }
         }
@@ -447,7 +531,7 @@ private fun HistoryGrid(
 }
 
 @Composable
-private fun EmptyHistory(error: String?) {
+private fun EmptyHistory(error: String?, favoritesOnly: Boolean = false) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -458,7 +542,7 @@ private fun EmptyHistory(error: String?) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Outlined.PhotoLibrary,
+                if (favoritesOnly) Icons.Outlined.Star else Icons.Outlined.PhotoLibrary,
                 contentDescription = null,
                 tint = KxAccentBright,
                 modifier = Modifier.size(28.dp),
@@ -466,7 +550,7 @@ private fun EmptyHistory(error: String?) {
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            "まだ写真はありません",
+            if (favoritesOnly) "お気に入りはまだありません" else "まだ写真はありません",
             color = KxText,
             fontSize = 16.sp,
             lineHeight = 22.sp,
@@ -474,10 +558,10 @@ private fun EmptyHistory(error: String?) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            if (error != null) {
-                "写真を読み込めませんでした: $error"
-            } else {
-                "撮影した写真がここに並びます\n保存先: Pictures/KxLive"
+            when {
+                favoritesOnly -> "写真の全画面表示で星をタップすると、ここに表示されます"
+                error != null -> "写真を読み込めませんでした: $error"
+                else -> "撮影した写真がここに並びます\n保存先: Pictures/KxLive"
             },
             color = KxTextDim,
             fontSize = 12.sp,
@@ -530,6 +614,8 @@ private fun HistoryThumb(photo: HistoryPhoto, onClick: () -> Unit) {
 private fun HistoryViewer(
     photos: List<HistoryPhoto>,
     initialIndex: Int,
+    favorites: Set<String>,
+    onToggleFavorite: (HistoryPhoto) -> Unit,
     onBack: () -> Unit,
     onPhotoDeleted: (HistoryPhoto) -> Unit,
 ) {
@@ -605,6 +691,19 @@ private fun HistoryViewer(
                 style = KxNumberStyle,
             )
             Spacer(Modifier.width(6.dp))
+            val currentPhoto = photos.getOrNull(pagerState.currentPage)
+            val isFavorite = currentPhoto != null && currentPhoto.name in favorites
+            KxIconButton(
+                icon = if (isFavorite) Icons.Filled.Star else Icons.Outlined.Star,
+                contentDescription = if (isFavorite) "お気に入りから外す" else "お気に入りに追加",
+                onClick = { currentPhoto?.let(onToggleFavorite) },
+                size = 38.dp,
+                iconSize = 18.dp,
+                tint = if (isFavorite) KxAccent else KxText,
+                background = Color(0x4D000000),
+                borderColor = KxStroke,
+            )
+            Spacer(Modifier.width(4.dp))
             KxIconButton(
                 icon = Icons.Outlined.Share,
                 contentDescription = "共有",
