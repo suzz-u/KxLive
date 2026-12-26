@@ -17,7 +17,7 @@ class PtpCamera(
     private val bot: PtpUsbBot,
     private val usbVendorId: Int,
     private val log: (String) -> Unit,
-) : TetherCamera {
+) : TetherCamera, CameraImport {
 
     override var name: String = "USB カメラ"
         private set
@@ -123,6 +123,7 @@ class PtpCamera(
         private const val OC_GET_OBJECT_HANDLES = 0x1007
         private const val OC_GET_OBJECT_INFO = 0x1008
         private const val OC_GET_OBJECT = 0x1009
+        private const val OC_GET_THUMB = 0x100A
         private const val OC_GET_PARTIAL_OBJECT = 0x101B
         private const val OC_INITIATE_CAPTURE = 0x101C
         private const val OC_GET_DEVICE_PROP_VALUE = 0x1015
@@ -778,6 +779,70 @@ class PtpCamera(
         val bytes = len * 2
         if (len == 0 || start + bytes > b.size) return ""
         return String(b, start, bytes, Charsets.UTF_16LE).trimEnd('\u0000')
+    }
+
+    // ---- カメラ内の写真の一覧・取り込み ----
+
+    override fun listPhotos(): List<CameraPhoto> {
+        if (!sessionOpen) throw PtpException(0, "カメラに接続されていません")
+        if (!ops.contains(OC_GET_OBJECT_HANDLES) || !ops.contains(OC_GET_OBJECT)) {
+            throw PtpException(0, "このカメラはカメラ内の写真の取り込みに対応していません")
+        }
+        val ids = fetchStorageIds()
+        if (ids.isEmpty()) return emptyList()
+        val out = ArrayList<CameraPhoto>()
+        for (sid in ids) {
+            val handles = try {
+                getObjectHandles(sid)
+            } catch (e: PtpException) {
+                if (e.code == 0) throw e
+                log("GetObjectHandles エラー (storage=0x%X): 0x%04X".format(sid, e.code))
+                continue
+            }
+            for (h in handles) {
+                val oi = try {
+                    getObjectInfo(h)
+                } catch (e: PtpException) {
+                    if (e.code == 0) throw e
+                    null
+                }
+                if (oi == null) continue
+                if (oi.objectFormat == OFC_ASSOCIATION) continue
+                if (!isDisplayableJpeg(oi)) continue
+                out.add(
+                    CameraPhoto(
+                        handle = oi.handle,
+                        storageId = sid,
+                        name = oi.name.ifBlank { "IMG_%04d.jpg".format(oi.handle) },
+                        sizeBytes = oi.size.toLong().coerceAtLeast(0L),
+                        format = oi.objectFormat,
+                    )
+                )
+            }
+        }
+        out.sortWith(compareByDescending<CameraPhoto> { it.handle }.thenByDescending { it.name })
+        return out
+    }
+
+    override fun loadThumbnail(photo: CameraPhoto): ByteArray? {
+        if (!sessionOpen || !ops.contains(OC_GET_THUMB)) return null
+        val r = bot.transact(OC_GET_THUMB, intArrayOf(photo.handle), expectDataIn = true)
+        if (!r.isOk) return null
+        val d = r.data ?: return null
+        return if (d.size >= 4) d else null
+    }
+
+    override fun downloadPhoto(photo: CameraPhoto): ByteArray {
+        if (!sessionOpen) throw PtpException(0, "カメラに接続されていません")
+        val obj = PendingObject(
+            handle = photo.handle,
+            storageId = photo.storageId,
+            objectFormat = photo.format,
+            size = photo.sizeBytes.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+            name = photo.name,
+            directTransfer = false,
+        )
+        return downloadObject(obj)
     }
 
     // ---- 電池残量 (標準 PTP プロパティ 0x5001) ----

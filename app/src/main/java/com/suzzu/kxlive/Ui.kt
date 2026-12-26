@@ -63,15 +63,24 @@ import androidx.compose.ui.window.Dialog
 fun KxApp(state: UiState, viewModel: MainViewModel) {
     var showLogs by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
+    var showImport by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.connected) {
+        if (!state.connected) showImport = false
+    }
+
     Box(Modifier.fillMaxSize().background(KxBlack)) {
         if (showHistory) {
             HistoryScreen(onClose = { showHistory = false })
+        } else if (showImport && state.connected) {
+            CameraImportScreen(vm = viewModel, state = state, onClose = { showImport = false })
         } else if (state.connected) {
             MonitorScreen(
                 vm = viewModel,
                 state = state,
                 onShowLogs = { showLogs = true },
                 onShowHistory = { showHistory = true },
+                onShowImport = { showImport = true },
             )
         } else {
             ConnectScreen(

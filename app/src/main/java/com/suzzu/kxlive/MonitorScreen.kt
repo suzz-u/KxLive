@@ -45,6 +45,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.GridOff
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.Info
@@ -113,6 +114,7 @@ fun MonitorScreen(
     state: UiState,
     onShowLogs: () -> Unit,
     onShowHistory: () -> Unit,
+    onShowImport: () -> Unit,
 ) {
     var showHistoryViewer by remember { mutableStateOf(false) }
     if (showHistoryViewer) {
@@ -461,6 +463,7 @@ fun MonitorScreen(
                         if (image != null && !image.isPreview) showDetails = true
                     },
                     onShowHistory = { menuOpen = false; onShowHistory() },
+                    onOpenImport = { menuOpen = false; onShowImport() },
                     onToggleGrid = { menuOpen = false; gridOn = !gridOn },
                     onShowLogs = { menuOpen = false; onShowLogs() },
                     onUpdate = {
@@ -1056,6 +1059,7 @@ private fun MonitorMenu(
     onOpenExposure: () -> Unit,
     onShowDetails: () -> Unit,
     onShowHistory: () -> Unit,
+    onOpenImport: () -> Unit,
     onToggleGrid: () -> Unit,
     onShowLogs: () -> Unit,
     onUpdate: () -> Unit,
@@ -1092,6 +1096,13 @@ private fun MonitorMenu(
             label = "撮影履歴",
             onClick = onShowHistory,
         )
+        if (state.canImportPhotos) {
+            MonitorMenuItem(
+                icon = Icons.Outlined.Download,
+                label = "カメラ内の写真",
+                onClick = onOpenImport,
+            )
+        }
         MonitorMenuDivider()
         MonitorMenuItem(
             icon = if (gridOn) Icons.Outlined.GridOff else Icons.Outlined.GridOn,

@@ -33,3 +33,21 @@ interface ShootingControl {
     fun applyAeLock(locked: Boolean): CameraInfo?
     fun pressGreenButton(): CameraInfo?
 }
+
+/** カメラ内のストレージにある既存の写真。 */
+data class CameraPhoto(
+    val handle: Int,
+    val storageId: Int,
+    val name: String,
+    val sizeBytes: Long,
+    val format: Int,
+) {
+    val key: String get() = "$storageId:$handle"
+}
+
+/** カメラのストレージにある既存の写真を一覧・取得できるカメラ。 */
+interface CameraImport {
+    fun listPhotos(): List<CameraPhoto>
+    fun loadThumbnail(photo: CameraPhoto): ByteArray?
+    fun downloadPhoto(photo: CameraPhoto): ByteArray
+}

@@ -138,4 +138,11 @@ data class UiState(
     val shootControlBusy: Boolean = false,
     val focusState: FocusState = FocusState.IDLE,
     val aeLocked: Boolean = false,
+    val canImportPhotos: Boolean = false,
+    val cameraPhotos: List<CameraPhoto> = emptyList(),
+    val cameraPhotosLoading: Boolean = false,
+    val cameraPhotosLoaded: Boolean = false,
+    val cameraImporting: Boolean = false,
+    val cameraImportDone: Int = 0,
+    val cameraImportTotal: Int = 0,
 )

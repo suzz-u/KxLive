@@ -254,6 +254,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         shootControlBusy = false,
                         focusState = FocusState.IDLE,
                         aeLocked = false,
+                        canImportPhotos = tether is CameraImport,
+                        cameraPhotos = emptyList(),
+                        cameraPhotosLoading = false,
+                        cameraPhotosLoaded = false,
+                        cameraImporting = false,
+                        cameraImportDone = 0,
+                        cameraImportTotal = 0,
                     )
                 }
             } catch (e: CancellationException) {
@@ -273,6 +280,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         shootControlBusy = false,
                         focusState = FocusState.IDLE,
                         aeLocked = false,
+                        canImportPhotos = false,
+                        cameraPhotos = emptyList(),
+                        cameraPhotosLoading = false,
+                        cameraPhotosLoaded = false,
+                        cameraImporting = false,
+                        cameraImportDone = 0,
+                        cameraImportTotal = 0,
                         notice = "接続に失敗しました: ${e.message ?: e.javaClass.simpleName}\n" +
                             if (wasPtp) {
                                 "カメラの USB 接続モード（PC接続 / PTP）と電源を確認して再試行してください。"
@@ -305,6 +319,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 shootControlBusy = false,
                 focusState = FocusState.IDLE,
                 aeLocked = false,
+                canImportPhotos = false,
+                cameraPhotos = emptyList(),
+                cameraPhotosLoading = false,
+                cameraPhotosLoaded = false,
+                cameraImporting = false,
+                cameraImportDone = 0,
+                cameraImportTotal = 0,
                 notice = null,
             )
         }
@@ -333,6 +354,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 shootControlBusy = false,
                 focusState = FocusState.IDLE,
                 aeLocked = false,
+                canImportPhotos = false,
+                cameraPhotos = emptyList(),
+                cameraPhotosLoading = false,
+                cameraPhotosLoaded = false,
+                cameraImporting = false,
+                cameraImportDone = 0,
+                cameraImportTotal = 0,
                 notice = message,
             )
         }
@@ -558,6 +586,123 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         shootControlBusy = false,
                         notice = "グリーンボタンを押せませんでした: ${e.message ?: e.javaClass.simpleName}",
+                    )
+                }
+            }
+        }
+    }
+
+    // ---- カメラ内の写真の取り込み ----
+
+    fun loadCameraPhotos() {
+        val s = _state.value
+        if (!s.connected || s.cameraPhotosLoading) return
+        val imp = camera as? CameraImport
+        if (imp == null) {
+            _state.update {
+                it.copy(
+                    cameraPhotos = emptyList(),
+                    cameraPhotosLoading = false,
+                    cameraPhotosLoaded = true,
+                    notice = "このカメラはカメラ内の写真の取り込みに対応していません",
+                )
+            }
+            return
+        }
+        _state.update {
+            it.copy(
+                cameraPhotos = emptyList(),
+                cameraPhotosLoading = true,
+                cameraPhotosLoaded = false,
+                notice = null,
+            )
+        }
+        log("カメラ内の写真を読み込みます")
+        viewModelScope.launch(cameraDispatcher) {
+            try {
+                val photos = imp.listPhotos()
+                if ((camera as? CameraImport) !== imp) return@launch
+                log("カメラ内の写真: ${photos.size} 枚")
+                _state.update {
+                    it.copy(
+                        cameraPhotos = photos,
+                        cameraPhotosLoading = false,
+                        cameraPhotosLoaded = true,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("カメラ内の写真の読み込み失敗: ${e.message}")
+                _state.update {
+                    it.copy(
+                        cameraPhotos = emptyList(),
+                        cameraPhotosLoading = false,
+                        cameraPhotosLoaded = true,
+                        notice = "カメラ内の写真を読み込めませんでした: ${e.message ?: e.javaClass.simpleName}",
+                    )
+                }
+            }
+        }
+    }
+
+    suspend fun loadCameraPhotoThumbnail(photo: CameraPhoto): Bitmap? {
+        val imp = camera as? CameraImport ?: return null
+        val bytes = withContext(cameraDispatcher) {
+            runCatching { imp.loadThumbnail(photo) }.getOrNull()
+        } ?: return null
+        return withContext(Dispatchers.IO) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
+    }
+
+    fun importCameraPhotos(photos: List<CameraPhoto>) {
+        val s = _state.value
+        if (!s.connected || s.cameraImporting || photos.isEmpty()) return
+        val imp = camera as? CameraImport
+        if (imp == null) {
+            _state.update { it.copy(notice = "このカメラはカメラ内の写真の取り込みに対応していません") }
+            return
+        }
+        _state.update {
+            it.copy(
+                cameraImporting = true,
+                cameraImportDone = 0,
+                cameraImportTotal = photos.size,
+                notice = null,
+            )
+        }
+        log("カメラから ${photos.size} 枚を取り込みます")
+        viewModelScope.launch(cameraDispatcher) {
+            var saved = 0
+            var failed = 0
+            try {
+                for ((index, photo) in photos.withIndex()) {
+                    if (!_state.value.connected || (camera as? CameraImport) !== imp) break
+                    try {
+                        val bytes = imp.downloadPhoto(photo)
+                        ImageStore.saveJpeg(getApplication(), bytes)
+                        saved++
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        failed++
+                        log("取り込み失敗 (${photo.name}): ${e.message}")
+                    }
+                    _state.update { it.copy(cameraImportDone = index + 1) }
+                }
+            } finally {
+                val msg = when {
+                    saved > 0 && failed > 0 -> "$saved 枚を取り込みました（$failed 枚は失敗）"
+                    saved > 0 -> "$saved 枚を取り込みました"
+                    failed > 0 -> "$failed 枚の取り込みに失敗しました"
+                    else -> null
+                }
+                if (saved > 0 || failed > 0) {
+                    log("カメラからの取り込み完了: $saved 枚${if (failed > 0) " (失敗 $failed 枚)" else ""}")
+                }
+                _state.update {
+                    it.copy(
+                        cameraImporting = false,
+                        notice = msg ?: it.notice,
                     )
                 }
             }
@@ -805,6 +950,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 shootControlBusy = false,
                                 focusState = FocusState.IDLE,
                                 aeLocked = false,
+                                canImportPhotos = false,
+                                cameraPhotos = emptyList(),
+                                cameraPhotosLoading = false,
+                                cameraPhotosLoaded = false,
+                                cameraImporting = false,
+                                cameraImportDone = 0,
+                                cameraImportTotal = 0,
                                 notice = "カメラとの接続が切れました: $msg",
                             )
                         }
