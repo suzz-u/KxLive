@@ -142,7 +142,6 @@ fun MonitorScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDisconnect by remember { mutableStateOf(false) }
     var savedBadge by remember { mutableStateOf(false) }
-    var burstBadge by remember { mutableStateOf(false) }
     var showReturnHint by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
     var showExposurePanel by remember { mutableStateOf(false) }
@@ -172,17 +171,6 @@ fun MonitorScreen(
             showReturnHint = false
         } else {
             showReturnHint = false
-        }
-    }
-
-    // 連写の取り込みが終わったら、撮った枚数をしばらく表示する
-    LaunchedEffect(state.burstCount, state.burstImporting) {
-        if (!state.burstImporting && state.burstCount >= 2) {
-            burstBadge = true
-            delay(2500)
-            burstBadge = false
-        } else if (state.burstCount < 2) {
-            burstBadge = false
         }
     }
 
@@ -383,7 +371,7 @@ fun MonitorScreen(
                     state = state,
                     wide = wide,
                     savedBadge = savedBadge,
-                    burstBadge = burstBadge && !busy && state.burstCount >= 2,
+                    burstBadge = !busy && !state.burstImporting && state.burstCount >= 2,
                     onOpenExposure = { if (state.canEditExposure) showExposurePanel = true },
                     onBatteryInfo = { vm.announceBattery() },
                     onStopInterval = { vm.stopInterval() },

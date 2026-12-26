@@ -943,6 +943,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                     burstImporting = res.burstImporting,
                                 )
                             }
+                            if (res.captureFinished && res.burstCount >= 2) {
+                                // 連写の枚数表示はしばらくしたら消す
+                                viewModelScope.launch {
+                                    delay(2500)
+                                    _state.update {
+                                        if (!it.burstImporting && it.burstCount == res.burstCount) {
+                                            it.copy(burstCount = 0)
+                                        } else {
+                                            it
+                                        }
+                                    }
+                                }
+                            }
                         } catch (e: Exception) {
                             log("画像処理失敗: ${e.message}")
                             _state.update {
