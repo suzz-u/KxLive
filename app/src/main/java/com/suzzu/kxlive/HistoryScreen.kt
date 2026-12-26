@@ -325,10 +325,23 @@ fun HistoryScreen(onClose: () -> Unit) {
 
     val index = viewerIndex
     val loaded = photos
-    if (index != null && loaded != null && loaded.isNotEmpty()) {
+    // 「お気に入り」に切り替えているときは、全画面表示もお気に入りだけを対象にする
+    val viewerPhotos = when {
+        loaded == null -> null
+        favoritesOnly -> loaded.filter { it.name in favorites }
+        else -> loaded
+    }
+
+    LaunchedEffect(index, viewerPhotos) {
+        if (index != null && viewerPhotos != null && viewerPhotos.isEmpty()) {
+            viewerIndex = null
+        }
+    }
+
+    if (index != null && viewerPhotos != null && viewerPhotos.isNotEmpty()) {
         HistoryViewer(
-            photos = loaded,
-            initialIndex = index.coerceIn(0, loaded.lastIndex),
+            photos = viewerPhotos,
+            initialIndex = index.coerceIn(0, viewerPhotos.lastIndex),
             favorites = favorites,
             onToggleFavorite = { photo -> updateFavorite(photo, photo.name !in favorites) },
             onBack = { viewerIndex = null },
@@ -347,7 +360,7 @@ fun HistoryScreen(onClose: () -> Unit) {
             favoritesOnly = favoritesOnly,
             onChangeFavoritesOnly = { favoritesOnly = it },
             onOpen = { photo ->
-                val target = loaded?.indexOfFirst { it.key == photo.key } ?: -1
+                val target = viewerPhotos?.indexOfFirst { it.key == photo.key } ?: -1
                 if (target >= 0) viewerIndex = target
             },
             onPhotosDeleted = { deleted ->
