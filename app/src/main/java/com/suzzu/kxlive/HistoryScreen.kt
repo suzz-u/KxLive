@@ -18,6 +18,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,11 +41,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Pause
@@ -334,6 +338,16 @@ fun HistoryScreen(onClose: () -> Unit) {
                 val target = loaded?.indexOfFirst { it.key == photo.key } ?: -1
                 if (target >= 0) viewerIndex = target
             },
+            onPhotosDeleted = { deleted ->
+                val keys = deleted.map { it.key }.toSet()
+                val names = deleted.map { it.name }.toSet()
+                photos = photos?.filterNot { it.key in keys }
+                if (favorites.any { it in names }) {
+                    val next = favorites - names
+                    favorites = next
+                    FavoriteStore.save(context, next)
+                }
+            },
             onClose = onClose,
             onReload = { reloadToken++ },
         )
@@ -445,9 +459,16 @@ private fun HistoryGrid(
     favoritesOnly: Boolean,
     onChangeFavoritesOnly: (Boolean) -> Unit,
     onOpen: (HistoryPhoto) -> Unit,
+    onPhotosDeleted: (List<HistoryPhoto>) -> Unit,
     onClose: () -> Unit,
     onReload: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     val visible = photos?.let { list ->
         if (favoritesOnly) list.filter { it.name in favorites } else list
     }
@@ -455,6 +476,24 @@ private fun HistoryGrid(
     val groups = remember(visible, today) {
         visible?.let { groupHistoryByDay(it, today) }.orEmpty()
     }
+
+    fun exitSelection() {
+        selecting = false
+        selected = emptySet()
+        confirmDelete = false
+    }
+
+    LaunchedEffect(photos) {
+        if (selected.isNotEmpty()) {
+            val keys = photos?.map { it.key }?.toSet().orEmpty()
+            val next = selected.intersect(keys)
+            if (next != selected) selected = next
+            if (selecting && next.isEmpty()) selecting = false
+        }
+    }
+
+    BackHandler(enabled = selecting) { exitSelection() }
+
     Column(
         Modifier.fillMaxSize().background(KxBlack).systemBarsPadding(),
     ) {
@@ -462,17 +501,28 @@ private fun HistoryGrid(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KxIconButton(
-                icon = Icons.Outlined.ArrowBack,
-                contentDescription = "戻る",
-                onClick = onClose,
-                size = 40.dp,
-                iconSize = 20.dp,
-                background = Color.Transparent,
-            )
+            if (selecting) {
+                KxIconButton(
+                    icon = Icons.Outlined.Close,
+                    contentDescription = "選択をやめる",
+                    onClick = { exitSelection() },
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                    background = Color.Transparent,
+                )
+            } else {
+                KxIconButton(
+                    icon = Icons.Outlined.ArrowBack,
+                    contentDescription = "戻る",
+                    onClick = onClose,
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                    background = Color.Transparent,
+                )
+            }
             Spacer(Modifier.width(2.dp))
             Text(
-                "撮影履歴",
+                if (selecting) "${selected.size} 枚選択" else "撮影履歴",
                 color = KxText,
                 fontSize = 20.sp,
                 lineHeight = 26.sp,
@@ -480,47 +530,62 @@ private fun HistoryGrid(
                 letterSpacing = (-0.2).sp,
                 modifier = Modifier.weight(1f),
             )
-            if (photos != null && photos.isNotEmpty()) {
-                Text(
-                    "${visible?.size ?: 0} 枚",
-                    color = KxTextDim,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    style = KxNumberStyle,
-                    modifier = Modifier.padding(end = 6.dp),
+            if (selecting) {
+                KxIconButton(
+                    icon = Icons.Outlined.Delete,
+                    contentDescription = "選択した写真を削除",
+                    onClick = { if (selected.isNotEmpty()) confirmDelete = true },
+                    enabled = selected.isNotEmpty(),
+                    size = 38.dp,
+                    iconSize = 18.dp,
+                    tint = if (selected.isNotEmpty()) KxText else KxTextFaint,
+                    background = Color(0x12FFFFFF),
+                )
+            } else {
+                if (photos != null && photos.isNotEmpty()) {
+                    Text(
+                        "${visible?.size ?: 0} 枚",
+                        color = KxTextDim,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        style = KxNumberStyle,
+                        modifier = Modifier.padding(end = 6.dp),
+                    )
+                }
+                KxIconButton(
+                    icon = Icons.Outlined.Refresh,
+                    contentDescription = "再読み込み",
+                    onClick = onReload,
+                    size = 38.dp,
+                    iconSize = 18.dp,
+                    tint = KxTextDim,
+                    background = Color(0x12FFFFFF),
                 )
             }
-            KxIconButton(
-                icon = Icons.Outlined.Refresh,
-                contentDescription = "再読み込み",
-                onClick = onReload,
-                size = 38.dp,
-                iconSize = 18.dp,
-                tint = KxTextDim,
-                background = Color(0x12FFFFFF),
-            )
         }
         KxHairline()
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            KxOptionChip(
-                label = "すべて",
-                selected = !favoritesOnly,
-                enabled = true,
-                onClick = { onChangeFavoritesOnly(false) },
-            )
-            KxOptionChip(
-                label = "お気に入り",
-                selected = favoritesOnly,
-                enabled = true,
-                onClick = { onChangeFavoritesOnly(true) },
-            )
+        if (!selecting) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KxOptionChip(
+                    label = "すべて",
+                    selected = !favoritesOnly,
+                    enabled = true,
+                    onClick = { onChangeFavoritesOnly(false) },
+                )
+                KxOptionChip(
+                    label = "お気に入り",
+                    selected = favoritesOnly,
+                    enabled = true,
+                    onClick = { onChangeFavoritesOnly(true) },
+                )
+            }
+            KxHairline()
         }
-        KxHairline()
         when {
             photos == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(26.dp), color = KxAccent, strokeWidth = 2.dp)
@@ -529,8 +594,95 @@ private fun HistoryGrid(
             visible.isNullOrEmpty() -> EmptyHistory(error = null, favoritesOnly = true)
             else -> HistoryDayList(
                 groups = groups,
-                onOpen = onOpen,
+                selected = selected,
+                onPhotoClick = { photo ->
+                    if (selecting) {
+                        val next = if (photo.key in selected) selected - photo.key else selected + photo.key
+                        selected = next
+                        if (next.isEmpty()) selecting = false
+                    } else {
+                        onOpen(photo)
+                    }
+                },
+                onPhotoLongClick = { photo ->
+                    val next = if (photo.key in selected) selected - photo.key else selected + photo.key
+                    if (!selecting) {
+                        selecting = true
+                        selected = setOf(photo.key)
+                    } else {
+                        selected = next
+                        if (next.isEmpty()) selecting = false
+                    }
+                },
             )
+        }
+    }
+
+    if (confirmDelete) {
+        val count = selected.size
+        Dialog(onDismissRequest = { if (!deleting) confirmDelete = false }) {
+            KxDialogSurface {
+                Column(Modifier.padding(20.dp)) {
+                    Text(
+                        "選んだ写真を削除しますか？",
+                        color = KxText,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "端末の Pictures/KxLive から ${count} 枚削除します。元に戻せません。",
+                        color = KxTextDim,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.weight(1f))
+                        KxTextButton(
+                            text = "キャンセル",
+                            onClick = { confirmDelete = false },
+                            enabled = !deleting,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        KxPrimaryButton(
+                            text = if (deleting) "削除中…" else "削除する",
+                            onClick = {
+                                if (!deleting) {
+                                    val targets = visible.orEmpty().filter { it.key in selected }
+                                    if (targets.isNotEmpty()) {
+                                        deleting = true
+                                        scope.launch {
+                                            val deleted = withContext(Dispatchers.IO) {
+                                                targets.filter { photo ->
+                                                    runCatching { HistoryStore.deletePhoto(context, photo) }
+                                                        .getOrDefault(false)
+                                                }
+                                            }
+                                            deleting = false
+                                            confirmDelete = false
+                                            val failed = targets.size - deleted.size
+                                            if (failed > 0) {
+                                                Toast.makeText(
+                                                    context,
+                                                    "${failed} 枚を削除できませんでした",
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
+                                            onPhotosDeleted(deleted)
+                                            selecting = false
+                                            selected = emptySet()
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !deleting && count > 0,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -539,7 +691,9 @@ private fun HistoryGrid(
 @Composable
 private fun HistoryDayList(
     groups: List<HistoryDayGroup>,
-    onOpen: (HistoryPhoto) -> Unit,
+    selected: Set<String>,
+    onPhotoClick: (HistoryPhoto) -> Unit,
+    onPhotoLongClick: (HistoryPhoto) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val spacing = 6.dp
@@ -565,7 +719,9 @@ private fun HistoryDayList(
                         row.forEach { photo ->
                             HistoryThumb(
                                 photo = photo,
-                                onClick = { onOpen(photo) },
+                                selected = photo.key in selected,
+                                onClick = { onPhotoClick(photo) },
+                                onLongClick = { onPhotoLongClick(photo) },
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -738,8 +894,15 @@ private fun HistoryPhotoDetailsDialog(context: Context, photo: HistoryPhoto, onD
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HistoryThumb(photo: HistoryPhoto, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun HistoryThumb(
+    photo: HistoryPhoto,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val bitmap by produceState<Bitmap?>(
         initialValue = HistoryStore.cachedThumb(photo.key),
@@ -749,13 +912,25 @@ private fun HistoryThumb(photo: HistoryPhoto, onClick: () -> Unit, modifier: Mod
             value = withContext(Dispatchers.IO) { HistoryStore.loadThumbnail(context, photo) }
         }
     }
+    val shape = RoundedCornerShape(10.dp)
     Box(
         modifier = modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(shape)
             .background(KxSurface)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = photo.name },
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) KxAccent else Color(0x14FFFFFF),
+                shape = shape,
+            )
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = if (selected) "選択を解除" else "選択",
+                onLongClickLabel = "選択",
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = photo.name + if (selected) " 選択中" else "" },
         contentAlignment = Alignment.Center,
     ) {
         val bmp = bitmap
@@ -773,6 +948,24 @@ private fun HistoryThumb(photo: HistoryPhoto, onClick: () -> Unit, modifier: Mod
                 tint = KxTextFaint,
                 modifier = Modifier.size(22.dp),
             )
+        }
+        if (selected) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(KxAccent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = null,
+                    tint = KxAccentInk,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
         }
     }
 }
