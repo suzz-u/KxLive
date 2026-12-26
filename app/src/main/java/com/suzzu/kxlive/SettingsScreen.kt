@@ -177,14 +177,14 @@ fun DisplaySettingsScreen(state: UiState, vm: MainViewModel, onClose: () -> Unit
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
                     ToggleRow(
                         title = "シャッター音",
-                        desc = "シャッターを押したときに音を鳴らします",
+                        desc = "シャッターとセルフタイマーの合図に音を鳴らします",
                         checked = settings.shutterSound,
                         onCheckedChange = { v -> vm.updateSettings { it.copy(shutterSound = v) } },
                     )
                     KxHairline()
                     ToggleRow(
                         title = "バイブ",
-                        desc = "シャッターを押したときに振動します",
+                        desc = "シャッターとセルフタイマーの合図で振動します",
                         checked = settings.vibration,
                         onCheckedChange = { v -> vm.updateSettings { it.copy(vibration = v) } },
                     )

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.media.MediaActionSound
+import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -149,6 +150,7 @@ fun MonitorScreen(
     val image = state.image
     val currentImage by rememberUpdatedState(image)
     val busy = state.capturing || state.downloading
+    val countdown = state.countdown
 
     LaunchedEffect(image?.id) {
         zoom = 1f
@@ -176,6 +178,28 @@ fun MonitorScreen(
     DisposableEffect(Unit) {
         runCatching { shutterSound.load(MediaActionSound.SHUTTER_CLICK) }
         onDispose { runCatching { shutterSound.release() } }
+    }
+
+    val countdownTone = remember { CountdownTone() }
+    DisposableEffect(Unit) {
+        countdownTone.prepare()
+        onDispose { countdownTone.release() }
+    }
+
+    // セルフタイマーの合図: 残り秒数に合わせて音と振動を鳴らし、撮影直前は高めの音で知らせる。
+    LaunchedEffect(countdown) {
+        if (countdown == null) return@LaunchedEffect
+        if (countdown > 1) {
+            if (state.settings.shutterSound) countdownTone.tick()
+            if (state.settings.vibration) {
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            }
+        } else {
+            if (state.settings.shutterSound) countdownTone.final()
+            if (state.settings.vibration) {
+                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            }
+        }
     }
 
     // モニター中はシステムバーを隠して画面いっぱいに使う。
@@ -453,7 +477,6 @@ fun MonitorScreen(
             }
 
             // ---- セルフタイマーのカウントダウン ----
-            val countdown = state.countdown
             if (countdown != null) {
                 Column(
                     Modifier
