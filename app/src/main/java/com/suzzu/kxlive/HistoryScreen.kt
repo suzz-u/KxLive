@@ -1,0 +1,513 @@
+package com.suzzu.kxlive
+
+import android.content.ContentUris
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.LruCache
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.InputStream
+import java.util.Locale
+
+private data class HistoryPhoto(
+    val key: String,
+    val name: String,
+    val uri: Uri,
+    val dateMs: Long,
+    val sizeBytes: Long,
+)
+
+/** 端末に保存された Pictures/KxLive の写真を読み込む。 */
+private object HistoryStore {
+    private const val MAX_THUMB_PX = 320
+    private const val MAX_FULL_PX = 2560
+    private const val THUMB_CACHE_COUNT = 48
+    private val thumbCache = LruCache<String, Bitmap>(THUMB_CACHE_COUNT)
+
+    fun cachedThumb(key: String): Bitmap? = thumbCache.get(key)
+
+    fun loadThumbnail(context: Context, photo: HistoryPhoto): Bitmap? {
+        thumbCache.get(photo.key)?.let { return it }
+        val bmp = decodeSampled(context, photo, MAX_THUMB_PX) ?: return null
+        thumbCache.put(photo.key, bmp)
+        return bmp
+    }
+
+    fun loadFull(context: Context, photo: HistoryPhoto): Bitmap? =
+        decodeSampled(context, photo, MAX_FULL_PX)
+
+    fun loadPhotos(context: Context): List<HistoryPhoto> {
+        val out = ArrayList<HistoryPhoto>()
+        val seenNames = HashSet<String>()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                val projection = arrayOf(
+                    MediaStore.Images.Media._ID,
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                    MediaStore.Images.Media.DATE_MODIFIED,
+                    MediaStore.Images.Media.SIZE,
+                )
+                val selection = "${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?"
+                val args = arrayOf(Environment.DIRECTORY_PICTURES + "/KxLive%")
+                context.contentResolver.query(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    projection,
+                    selection,
+                    args,
+                    "${MediaStore.Images.Media.DATE_MODIFIED} DESC",
+                )?.use { c ->
+                    val idCol = c.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                    val nameCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+                    val dateCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_MODIFIED)
+                    val sizeCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.SIZE)
+                    while (c.moveToNext()) {
+                        val name = c.getString(nameCol) ?: continue
+                        val lower = name.lowercase(Locale.US)
+                        if (!lower.endsWith(".jpg") && !lower.endsWith(".jpeg")) continue
+                        val uri = ContentUris.withAppendedId(
+                            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                            c.getLong(idCol),
+                        )
+                        if (seenNames.add(name)) {
+                            out.add(
+                                HistoryPhoto(
+                                    key = "ms:$uri",
+                                    name = name,
+                                    uri = uri,
+                                    dateMs = c.getLong(dateCol) * 1000L,
+                                    sizeBytes = c.getLong(sizeCol),
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Android 9 以前の保存先と、MediaStore に登録できなかった場合の保存先
+        runCatching {
+            val base = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+                ?: File(context.filesDir, "Pictures")
+            val dir = File(base, "KxLive")
+            dir.listFiles()?.forEach { f ->
+                val lower = f.name.lowercase(Locale.US)
+                if (!f.isFile || (!lower.endsWith(".jpg") && !lower.endsWith(".jpeg"))) return@forEach
+                if (seenNames.add(f.name)) {
+                    out.add(
+                        HistoryPhoto(
+                            key = "file:${f.absolutePath}",
+                            name = f.name,
+                            uri = Uri.fromFile(f),
+                            dateMs = f.lastModified(),
+                            sizeBytes = f.length(),
+                        )
+                    )
+                }
+            }
+        }
+        out.sortByDescending { it.dateMs }
+        return out
+    }
+
+    private fun decodeSampled(context: Context, photo: HistoryPhoto, maxPx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        openStream(context, photo)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / sample > maxPx || bounds.outHeight / sample > maxPx) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return openStream(context, photo)?.use { BitmapFactory.decodeStream(it, null, opts) }
+    }
+
+    private fun openStream(context: Context, photo: HistoryPhoto): InputStream? =
+        runCatching {
+            if (photo.uri.scheme == "file") {
+                File(photo.uri.path ?: throw IllegalStateException("パスがありません")).inputStream()
+            } else {
+                context.contentResolver.openInputStream(photo.uri)
+            }
+        }.getOrNull()
+}
+
+@Composable
+fun HistoryScreen(onClose: () -> Unit) {
+    val context = LocalContext.current
+    var photos by remember { mutableStateOf<List<HistoryPhoto>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    var reloadToken by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(reloadToken) {
+        photos = null
+        error = null
+        withContext(Dispatchers.IO) { runCatching { HistoryStore.loadPhotos(context) } }
+            .onSuccess { photos = it }
+            .onFailure {
+                error = it.message ?: it.javaClass.simpleName
+                photos = emptyList()
+            }
+    }
+
+    BackHandler {
+        if (viewerIndex != null) viewerIndex = null else onClose()
+    }
+
+    val index = viewerIndex
+    val loaded = photos
+    if (index != null && loaded != null && loaded.isNotEmpty()) {
+        HistoryViewer(
+            photos = loaded,
+            initialIndex = index.coerceIn(0, loaded.lastIndex),
+            onBack = { viewerIndex = null },
+        )
+    } else {
+        HistoryGrid(
+            photos = loaded,
+            error = error,
+            onOpen = { viewerIndex = it },
+            onClose = onClose,
+            onReload = { reloadToken++ },
+        )
+    }
+}
+
+@Composable
+private fun HistoryGrid(
+    photos: List<HistoryPhoto>?,
+    error: String?,
+    onOpen: (Int) -> Unit,
+    onClose: () -> Unit,
+    onReload: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().background(KxBlack).systemBarsPadding(),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KxIconButton(
+                icon = Icons.Outlined.ArrowBack,
+                contentDescription = "戻る",
+                onClick = onClose,
+                size = 40.dp,
+                iconSize = 20.dp,
+                background = Color.Transparent,
+            )
+            Spacer(Modifier.width(2.dp))
+            Text(
+                "撮影履歴",
+                color = KxText,
+                fontSize = 20.sp,
+                lineHeight = 26.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp,
+                modifier = Modifier.weight(1f),
+            )
+            if (photos != null && photos.isNotEmpty()) {
+                Text(
+                    "${photos.size} 枚",
+                    color = KxTextDim,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    style = KxNumberStyle,
+                    modifier = Modifier.padding(end = 6.dp),
+                )
+            }
+            KxIconButton(
+                icon = Icons.Outlined.Refresh,
+                contentDescription = "再読み込み",
+                onClick = onReload,
+                size = 38.dp,
+                iconSize = 18.dp,
+                tint = KxTextDim,
+                background = Color(0x12FFFFFF),
+            )
+        }
+        KxHairline()
+        when {
+            photos == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(26.dp), color = KxAccent, strokeWidth = 2.dp)
+            }
+            photos.isEmpty() -> EmptyHistory(error)
+            else -> LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 104.dp),
+                contentPadding = PaddingValues(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                itemsIndexed(photos, key = { _, photo -> photo.key }) { index, photo ->
+                    HistoryThumb(photo = photo, onClick = { onOpen(index) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyHistory(error: String?) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(KxAccentSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Outlined.PhotoLibrary,
+                contentDescription = null,
+                tint = KxAccentBright,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "まだ写真はありません",
+            color = KxText,
+            fontSize = 16.sp,
+            lineHeight = 22.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (error != null) {
+                "写真を読み込めませんでした: $error"
+            } else {
+                "撮影した写真がここに並びます\n保存先: Pictures/KxLive"
+            },
+            color = KxTextDim,
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun HistoryThumb(photo: HistoryPhoto, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val bitmap by produceState<Bitmap?>(
+        initialValue = HistoryStore.cachedThumb(photo.key),
+        key1 = photo.key,
+    ) {
+        if (value == null) {
+            value = withContext(Dispatchers.IO) { HistoryStore.loadThumbnail(context, photo) }
+        }
+    }
+    Box(
+        modifier = Modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(10.dp))
+            .background(KxSurface)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = photo.name },
+        contentAlignment = Alignment.Center,
+    ) {
+        val bmp = bitmap
+        if (bmp != null) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Icon(
+                Icons.Outlined.PhotoLibrary,
+                contentDescription = null,
+                tint = KxTextFaint,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryViewer(
+    photos: List<HistoryPhoto>,
+    initialIndex: Int,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(initialPage = initialIndex) { photos.size }
+    var playing by remember { mutableStateOf(false) }
+
+    // スライドショー: 3 秒ごとに次の写真へ
+    LaunchedEffect(playing, pagerState.currentPage) {
+        if (!playing) return@LaunchedEffect
+        delay(3000)
+        if (pagerState.currentPage < photos.lastIndex) {
+            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+        } else {
+            playing = false
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+        ) { page ->
+            val photo = photos[page]
+            val bitmap by produceState<Bitmap?>(initialValue = null, key1 = photo.key) {
+                value = withContext(Dispatchers.IO) { HistoryStore.loadFull(context, photo) }
+            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                val bmp = bitmap
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = photo.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    CircularProgressIndicator(Modifier.size(28.dp), color = KxAccent, strokeWidth = 2.dp)
+                }
+            }
+        }
+
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xCC000000), Color(0x00000000)))
+                )
+                .statusBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KxIconButton(
+                icon = Icons.Outlined.ArrowBack,
+                contentDescription = "履歴に戻る",
+                onClick = onBack,
+                size = 42.dp,
+                iconSize = 21.dp,
+                tint = KxText,
+                background = Color.Transparent,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                "${pagerState.currentPage + 1} / ${photos.size}",
+                color = KxText,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Medium,
+                style = KxNumberStyle,
+            )
+            Spacer(Modifier.width(8.dp))
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (playing) KxAccent else Color(0x4D000000))
+                    .border(
+                        1.dp,
+                        if (playing) Color.Transparent else KxStroke,
+                        RoundedCornerShape(50),
+                    )
+                    .clickable(role = Role.Button) {
+                        if (playing) {
+                            playing = false
+                        } else {
+                            if (pagerState.currentPage >= photos.lastIndex) {
+                                scope.launch { pagerState.scrollToPage(0) }
+                            }
+                            playing = true
+                        }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                    contentDescription = null,
+                    tint = if (playing) KxAccentInk else KxText,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    if (playing) "停止" else "スライドショー",
+                    color = if (playing) KxAccentInk else KxText,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}

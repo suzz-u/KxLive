@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Timer
@@ -103,7 +104,12 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
-fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
+fun MonitorScreen(
+    vm: MainViewModel,
+    state: UiState,
+    onShowLogs: () -> Unit,
+    onShowHistory: () -> Unit,
+) {
     val view = LocalView.current
     val haptics = LocalHapticFeedback.current
     var hudVisible by rememberSaveable { mutableStateOf(true) }
@@ -417,6 +423,7 @@ fun MonitorScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                         menuOpen = false
                         if (image != null && !image.isPreview) showDetails = true
                     },
+                    onShowHistory = { menuOpen = false; onShowHistory() },
                     onToggleGrid = { menuOpen = false; gridOn = !gridOn },
                     onShowLogs = { menuOpen = false; onShowLogs() },
                     onUpdate = {
@@ -1011,6 +1018,7 @@ private fun MonitorMenu(
     onOpenTimer: () -> Unit,
     onOpenExposure: () -> Unit,
     onShowDetails: () -> Unit,
+    onShowHistory: () -> Unit,
     onToggleGrid: () -> Unit,
     onShowLogs: () -> Unit,
     onUpdate: () -> Unit,
@@ -1041,6 +1049,11 @@ private fun MonitorMenu(
             label = "写真の詳細",
             enabled = hasImage,
             onClick = onShowDetails,
+        )
+        MonitorMenuItem(
+            icon = Icons.Outlined.PhotoLibrary,
+            label = "撮影履歴",
+            onClick = onShowHistory,
         )
         MonitorMenuDivider()
         MonitorMenuItem(

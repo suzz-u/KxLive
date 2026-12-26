@@ -62,11 +62,24 @@ import androidx.compose.ui.window.Dialog
 @Composable
 fun KxApp(state: UiState, viewModel: MainViewModel) {
     var showLogs by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(KxBlack)) {
-        if (state.connected) {
-            MonitorScreen(vm = viewModel, state = state, onShowLogs = { showLogs = true })
+        if (showHistory) {
+            HistoryScreen(onClose = { showHistory = false })
+        } else if (state.connected) {
+            MonitorScreen(
+                vm = viewModel,
+                state = state,
+                onShowLogs = { showLogs = true },
+                onShowHistory = { showHistory = true },
+            )
         } else {
-            ConnectScreen(vm = viewModel, state = state, onShowLogs = { showLogs = true })
+            ConnectScreen(
+                vm = viewModel,
+                state = state,
+                onShowLogs = { showLogs = true },
+                onShowHistory = { showHistory = true },
+            )
         }
         NoticeBar(
             notice = state.notice,
@@ -125,7 +138,12 @@ private fun NoticeBar(notice: String?, onDismiss: () -> Unit, modifier: Modifier
 }
 
 @Composable
-fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
+fun ConnectScreen(
+    vm: MainViewModel,
+    state: UiState,
+    onShowLogs: () -> Unit,
+    onShowHistory: () -> Unit,
+) {
     var showHelp by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(KxBlack)) {
         Column(
@@ -269,6 +287,8 @@ fun ConnectScreen(vm: MainViewModel, state: UiState, onShowLogs: () -> Unit) {
                     fontWeight = FontWeight.Medium,
                 )
                 Spacer(Modifier.weight(1f))
+                KxTextButton("撮影履歴", onClick = onShowHistory)
+                Box(Modifier.size(3.dp).background(Color(0x3DFFFFFF), CircleShape))
                 KxTextButton("接続のしかた", onClick = { showHelp = true })
                 Box(Modifier.size(3.dp).background(Color(0x3DFFFFFF), CircleShape))
                 KxTextButton("ログ", onClick = onShowLogs)
