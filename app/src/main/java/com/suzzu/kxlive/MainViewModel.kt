@@ -274,6 +274,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         cameraName = tether.name,
                         cameraInfo = info,
                         captureCount = 0,
+                        burstCount = 0,
+                        burstImporting = false,
                         notice = null,
                         canEditExposure = tether is ExposureControl,
                         exposureApplying = false,
@@ -452,6 +454,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setWhiteBalance(option: WhiteBalanceOption) =
         applyExposure("ホワイトバランス ${option.label}") { it.applyWhiteBalance(option) }
+
+    fun setDriveMode(option: DriveModeOption) =
+        applyExposure("ドライブモード ${option.label}") { it.applyDriveMode(option) }
 
     private fun applyExposure(description: String, block: (ExposureControl) -> CameraInfo?) {
         val s = _state.value
@@ -871,7 +876,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun capture() {
         val s = _state.value
         if (!s.connected || s.capturing || s.downloading) return
-        _state.update { it.copy(capturing = true, notice = null, focusState = FocusState.IDLE) }
+        _state.update {
+            it.copy(
+                capturing = true,
+                notice = null,
+                focusState = FocusState.IDLE,
+                burstCount = 0,
+                burstImporting = false,
+            )
+        }
         viewModelScope.launch(cameraDispatcher) {
             val cam = camera
             if (cam == null) {
@@ -926,18 +939,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                     image = frame,
                                     notice = null,
                                     captureCount = it.captureCount + 1,
+                                    burstCount = if (res.burstCount >= 2) res.burstCount else 0,
+                                    burstImporting = res.burstImporting,
                                 )
                             }
                         } catch (e: Exception) {
                             log("画像処理失敗: ${e.message}")
                             _state.update {
-                                it.copy(notice = "画像の取り込みに失敗しました: ${e.message ?: e.javaClass.simpleName}")
+                                it.copy(
+                                    notice = "画像の取り込みに失敗しました: ${e.message ?: e.javaClass.simpleName}",
+                                    burstImporting = res.burstImporting,
+                                )
                             }
                         }
                     }
-                    if (res.captureFinished || res.jpeg != null) {
+                    if (res.captureFinished) {
                         captureStartedAt = 0L
-                        _state.update { it.copy(capturing = false, downloading = false) }
+                        _state.update { it.copy(capturing = false, downloading = false, burstImporting = false) }
                     }
 
                     if (_state.value.capturing) {

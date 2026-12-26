@@ -6,6 +6,8 @@ data class ExposureModeOption(val label: String, val gui: Int, val pslr: Int)
 
 data class WhiteBalanceOption(val label: String, val mode: Int)
 
+data class DriveModeOption(val label: String, val value: Int)
+
 /**
  * アプリから変更できる露出設定の選択肢と、PENTAX のモード値の変換。
  * 値は pkTriggerCord (pslr.h / pslr_enum.h / pslr.c) に合わせている。
@@ -35,6 +37,17 @@ object ExposureSettings {
         WhiteBalanceOption("白熱灯", 7),
         WhiteBalanceOption("フラッシュ", 8),
         WhiteBalanceOption("マニュアル", 9),
+    )
+
+    // pkTriggerCord の pslr_drive_mode_t (X18_DRIVE_MODE に渡す値)
+    val driveModes = listOf(
+        DriveModeOption("単写", 0),
+        DriveModeOption("連写ハイ", 1),
+        DriveModeOption("連写ロー", 6),
+        DriveModeOption("セルフタイマー12秒", 2),
+        DriveModeOption("セルフタイマー2秒", 3),
+        DriveModeOption("リモート", 4),
+        DriveModeOption("リモート3秒", 5),
     )
 
     val isoValues = listOf(

@@ -76,6 +76,7 @@ data class CameraInfo(
     val aperture: Rational? = null,
     val isoValue: Int = 0,
     val whiteBalanceMode: Int = -1,
+    val driveMode: Int = -1,
     val lensMinAperture: Rational? = null,
     val lensMaxAperture: Rational? = null,
     val maxShutter: Rational? = null,
@@ -116,6 +117,10 @@ data class UiState(
     val capturing: Boolean = false,
     val downloading: Boolean = false,
     val captureCount: Int = 0,
+    /** 連写で取り込んだ枚数（2枚以上のとき画面に表示する）。 */
+    val burstCount: Int = 0,
+    /** カメラ内に残る連写のバッファを取り込み中。 */
+    val burstImporting: Boolean = false,
     val notice: String? = null,
     val logs: List<String> = emptyList(),
     val appVersion: String = BuildConfig.VERSION_NAME,

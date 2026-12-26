@@ -17,7 +17,10 @@ class PentaxTetherCamera(
 
     override var name: String = "PENTAX"
         private set
-    private var failedBufferMask = 0
+    /** 取り込みに失敗して飛ばすバッファ番号 (ビットごと)。 */
+    private var failedBuffers = 0
+    /** 連写でこの取り込みセッション中に保存した枚数。 */
+    private var burstShots = 0
     /** プレビューを取得済みのバッファ番号。同じバッファで二度取得しない。 */
     private var previewShownBufno = -1
     /** 取得したプレビュー画像。RAW / RAW+ の表示や JPEG バッファ失敗時の差し替えに使う。 */
@@ -25,6 +28,10 @@ class PentaxTetherCamera(
     private var cachedPreviewBytes: ByteArray? = null
 
     override fun open(): CameraInfo? {
+        failedBuffers = 0
+        burstShots = 0
+        previewShownBufno = -1
+        clearPreviewCache()
         val st = cam.connect()
         name = "PENTAX ${cam.modelName}"
         return toCameraInfo(st)
@@ -35,6 +42,7 @@ class PentaxTetherCamera(
     }
 
     override fun capture() {
+        burstShots = 0
         cam.shutter()
     }
 
@@ -62,6 +70,11 @@ class PentaxTetherCamera(
 
     override fun applyWhiteBalance(wb: WhiteBalanceOption): CameraInfo? {
         cam.setWhiteBalance(wb.mode)
+        return refreshInfo()
+    }
+
+    override fun applyDriveMode(mode: DriveModeOption): CameraInfo? {
+        cam.setDriveMode(mode.value)
         return refreshInfo()
     }
 
@@ -96,15 +109,24 @@ class PentaxTetherCamera(
         val st = cam.fullStatus()
         val info = toCameraInfo(st)
         val mask = st.bufmask and 0xFFFF
-        if (mask == 0 || mask == failedBufferMask) {
-            if (mask == 0) {
-                failedBufferMask = 0
-                previewShownBufno = -1
-                clearPreviewCache()
+        if (mask == 0) {
+            failedBuffers = 0
+            burstShots = 0
+            previewShownBufno = -1
+            clearPreviewCache()
+            return PollResult(info = info)
+        }
+        val pending = mask and failedBuffers.inv()
+        if (pending == 0) {
+            // 取り込めなかったバッファだけが残っているときは、連写の取り込みを終える
+            if (burstShots > 0) {
+                val total = burstShots
+                burstShots = 0
+                return PollResult(info = info, captureFinished = true, burstCount = total)
             }
             return PollResult(info = info)
         }
-        val bufno = Integer.numberOfTrailingZeros(mask)
+        val bufno = Integer.numberOfTrailingZeros(pending)
         val bufferType = 2 + st.jpegQualityHw.coerceIn(0, 3)
 
         // まず低解像度のプレビューを読み出して、すぐ画面に出せるようにする
@@ -159,19 +181,47 @@ class PentaxTetherCamera(
             val deleted = runCatching { cam.deleteBuffer(bufno) }
                 .onFailure { log("バッファ削除失敗: ${it.message}") }
                 .isSuccess
-            failedBufferMask = if (deleted) 0 else mask
+            if (!deleted) failedBuffers = failedBuffers or (1 shl bufno)
             previewShownBufno = -1
             clearPreviewCache()
-            return PollResult(info = info, jpeg = bytes, captureFinished = true)
+            burstShots++
+            // 連写で複数のバッファがたまっているときは、残りを続けて取り込む
+            val afterSt = runCatching { cam.fullStatus() }
+                .onFailure { log("残りのバッファ確認失敗: ${it.message}") }
+                .getOrNull()
+            val afterMask = afterSt?.let { it.bufmask and 0xFFFF } ?: mask
+            val remaining = afterMask and (1 shl bufno).inv() and failedBuffers.inv()
+            val finished = remaining == 0
+            val total = burstShots
+            if (finished) burstShots = 0
+            return PollResult(
+                info = afterSt?.let { toCameraInfo(it) } ?: info,
+                jpeg = bytes,
+                captureFinished = finished,
+                burstCount = total,
+                burstImporting = !finished,
+            )
         } catch (e: Exception) {
             log("画像取り込み失敗: ${e.message}")
-            failedBufferMask = mask
+            // 失敗したバッファを消して、続く連写のコマに進めるようにする
+            val deleted = runCatching { cam.deleteBuffer(bufno) }
+                .onFailure { log("バッファ削除失敗: ${it.message}") }
+                .isSuccess
+            if (!deleted) failedBuffers = failedBuffers or (1 shl bufno)
             previewShownBufno = -1
             clearPreviewCache()
+            val afterSt = runCatching { cam.fullStatus() }.getOrNull()
+            val afterMask = afterSt?.let { it.bufmask and 0xFFFF } ?: mask
+            val remaining = afterMask and (1 shl bufno).inv() and failedBuffers.inv()
+            val finished = remaining == 0
+            val total = burstShots
+            if (finished) burstShots = 0
             return PollResult(
                 info = info,
                 notice = "画像の取り込みに失敗しました: ${e.message ?: e.javaClass.simpleName}",
-                captureFinished = true,
+                captureFinished = finished,
+                burstCount = total,
+                burstImporting = !finished,
             )
         } finally {
             onBusy(false)
@@ -241,6 +291,7 @@ class PentaxTetherCamera(
             aperture = aperture.takeIf { it.nom > 0 && it.denom > 0 },
             isoValue = iso,
             whiteBalanceMode = st.whiteBalanceMode,
+            driveMode = st.driveMode,
             lensMinAperture = st.lensMinAperture.takeIf { it.nom > 0 && it.denom > 0 },
             lensMaxAperture = st.lensMaxAperture.takeIf { it.nom > 0 && it.denom > 0 },
             maxShutter = st.maxShutter.takeIf { it.nom > 0 && it.denom > 0 },

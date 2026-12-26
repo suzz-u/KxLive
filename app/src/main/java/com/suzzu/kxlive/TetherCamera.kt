@@ -7,6 +7,10 @@ data class PollResult(
     val previewJpeg: ByteArray? = null,
     val notice: String? = null,
     val captureFinished: Boolean = false,
+    /** 連写でこのセッション中に取り込んだ枚数。 */
+    val burstCount: Int = 0,
+    /** カメラ内にまだ取り込む連写のバッファが残っている。 */
+    val burstImporting: Boolean = false,
 )
 
 /** カメラごとの違いを吸収するテザー用インターフェース。 */
@@ -25,6 +29,8 @@ interface ExposureControl {
     fun applyAperture(aperture: Rational): CameraInfo?
     fun applyIso(iso: Int, autoMin: Int, autoMax: Int): CameraInfo?
     fun applyWhiteBalance(wb: WhiteBalanceOption): CameraInfo?
+    /** ドライブモード (単写 / 連写 / セルフタイマー / リモート) を切り替える。 */
+    fun applyDriveMode(mode: DriveModeOption): CameraInfo?
 }
 
 /** AF (シャッター半押し)・AE ロック・グリーンボタンをアプリから操作できるカメラ。 */

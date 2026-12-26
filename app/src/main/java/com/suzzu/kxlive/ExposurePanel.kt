@@ -60,6 +60,7 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
 
     val modeSelected = ExposureSettings.exposureModes.indexOfFirst { it.gui == info.exposureMode }
     val wbSelected = ExposureSettings.whiteBalanceModes.indexOfFirst { it.mode == info.whiteBalanceMode }
+    val driveSelected = ExposureSettings.driveModes.indexOfFirst { it.value == info.driveMode }
 
     Dialog(onDismissRequest = { if (!state.exposureApplying) onDismiss() }) {
         KxDialogSurface {
@@ -117,6 +118,15 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                             selectedIndex = wbSelected,
                             enabled = !busy,
                             onSelect = { index -> vm.setWhiteBalance(ExposureSettings.whiteBalanceModes[index]) },
+                        )
+                    }
+                    KxHairline(Modifier.padding(top = 16.dp))
+                    SettingSection("ドライブモード", top = 16.dp) {
+                        KxOptionRow(
+                            labels = ExposureSettings.driveModes.map { it.label },
+                            selectedIndex = driveSelected,
+                            enabled = !busy,
+                            onSelect = { index -> vm.setDriveMode(ExposureSettings.driveModes[index]) },
                         )
                     }
                     Spacer(Modifier.height(18.dp))

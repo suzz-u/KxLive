@@ -93,6 +93,7 @@ class PentaxCamera(
         private const val X18_ISO = 0x15
         private const val X18_SHUTTER = 0x16
         private const val X18_APERTURE = 0x17
+        private const val X18_DRIVE_MODE = 0x1C
 
         // 0x10 コマンドのボタン操作 (pkTriggerCord の x10_subcommands_t)
         private const val X10_SHUTTER = 0x05
@@ -240,6 +241,12 @@ class PentaxCamera(
     fun setWhiteBalance(mode: Int) {
         if (mode < 0) throw PentaxException("ホワイトバランスの値が不正です")
         commandX18(true, X18_WHITE_BALANCE, mode)
+    }
+
+    /** pkTriggerCord の pslr_set_drive_mode と同じ。 */
+    fun setDriveMode(mode: Int) {
+        if (mode < 0) throw PentaxException("ドライブモードの値が不正です")
+        commandX18(true, X18_DRIVE_MODE, mode)
     }
 
     /**

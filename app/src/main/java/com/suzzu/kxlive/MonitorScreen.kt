@@ -142,6 +142,7 @@ fun MonitorScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDisconnect by remember { mutableStateOf(false) }
     var savedBadge by remember { mutableStateOf(false) }
+    var burstBadge by remember { mutableStateOf(false) }
     var showReturnHint by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
     var showExposurePanel by remember { mutableStateOf(false) }
@@ -171,6 +172,17 @@ fun MonitorScreen(
             showReturnHint = false
         } else {
             showReturnHint = false
+        }
+    }
+
+    // 連写の取り込みが終わったら、撮った枚数をしばらく表示する
+    LaunchedEffect(state.burstCount, state.burstImporting) {
+        if (!state.burstImporting && state.burstCount >= 2) {
+            burstBadge = true
+            delay(2500)
+            burstBadge = false
+        } else if (state.burstCount < 2) {
+            burstBadge = false
         }
     }
 
@@ -371,6 +383,7 @@ fun MonitorScreen(
                     state = state,
                     wide = wide,
                     savedBadge = savedBadge,
+                    burstBadge = burstBadge && !busy && state.burstCount >= 2,
                     onOpenExposure = { if (state.canEditExposure) showExposurePanel = true },
                     onBatteryInfo = { vm.announceBattery() },
                     onStopInterval = { vm.stopInterval() },
@@ -794,6 +807,7 @@ private fun MonitorTopOverlay(
     state: UiState,
     wide: Boolean,
     savedBadge: Boolean,
+    burstBadge: Boolean,
     onOpenExposure: () -> Unit,
     onBatteryInfo: () -> Unit,
     onStopInterval: () -> Unit,
@@ -870,12 +884,21 @@ private fun MonitorTopOverlay(
             }
         }
         AnimatedVisibility(
-            visible = savedBadge && !busy,
+            visible = savedBadge && !busy && !burstBadge,
             enter = fadeIn(tween(150)),
             exit = fadeOut(tween(300)),
         ) {
             Box(Modifier.padding(top = 10.dp)) {
                 SavedBadge()
+            }
+        }
+        AnimatedVisibility(
+            visible = burstBadge,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(300)),
+        ) {
+            Box(Modifier.padding(top = 10.dp)) {
+                BurstBadge(state.burstCount)
             }
         }
         AnimatedVisibility(
@@ -1057,7 +1080,12 @@ private fun BusyPill(state: UiState) {
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            if (state.downloading) "画像を取り込んでいます…" else "撮影中…",
+            when {
+                state.burstImporting && state.burstCount > 0 -> "連写 ${state.burstCount}枚を取り込んでいます…"
+                state.burstImporting -> "連写を取り込んでいます…"
+                state.downloading -> "画像を取り込んでいます…"
+                else -> "撮影中…"
+            },
             color = KxText,
             fontSize = 12.sp,
             lineHeight = 16.sp,
@@ -1084,6 +1112,29 @@ private fun SavedBadge() {
             fontSize = 11.sp,
             lineHeight = 15.sp,
             fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun BurstBadge(count: Int) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xD9161A21))
+            .border(1.dp, KxStroke, RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(6.dp).background(KxAccent, CircleShape))
+        Spacer(Modifier.width(7.dp))
+        Text(
+            "連写 ${count}枚を保存しました",
+            color = KxText,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            fontWeight = FontWeight.Medium,
+            style = KxNumberStyle,
         )
     }
 }
