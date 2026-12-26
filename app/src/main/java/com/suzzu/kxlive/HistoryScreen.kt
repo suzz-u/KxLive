@@ -19,6 +19,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroidSize
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -72,10 +78,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -83,6 +93,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -97,6 +108,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
+import kotlin.math.abs
 
 private data class HistoryPhoto(
     val key: String,
@@ -789,6 +801,22 @@ private fun historyDayLabel(day: LocalDate, today: LocalDate): String = when {
     else -> "${day.year}年${day.monthValue}月${day.dayOfMonth}日"
 }
 
+/** 拡大した写真を画面外にはみ出さない範囲で移動させる。 */
+private fun clampHistoryOffset(offset: Offset, bitmap: IntSize, box: IntSize, zoom: Float): Offset {
+    if (bitmap.width <= 0 || bitmap.height <= 0 || box.width <= 0 || box.height <= 0 || zoom <= 1f) {
+        return Offset.Zero
+    }
+    val fit = minOf(
+        box.width.toFloat() / bitmap.width,
+        box.height.toFloat() / bitmap.height,
+    )
+    val dispW = bitmap.width * fit * zoom
+    val dispH = bitmap.height * fit * zoom
+    val maxX = ((dispW - box.width) / 2f).coerceAtLeast(0f)
+    val maxY = ((dispH - box.height) / 2f).coerceAtLeast(0f)
+    return Offset(offset.x.coerceIn(-maxX, maxX), offset.y.coerceIn(-maxY, maxY))
+}
+
 @Composable
 private fun EmptyHistory(error: String?, favoritesOnly: Boolean = false) {
     Column(
@@ -986,6 +1014,17 @@ private fun HistoryViewer(
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var infoPhoto by remember { mutableStateOf<HistoryPhoto?>(null) }
+    var zoom by remember { mutableStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    var pageBitmapSize by remember { mutableStateOf(IntSize.Zero) }
+    val zoomed = zoom > 1.01f
+
+    // ページが変わったら等倍に戻す
+    LaunchedEffect(pagerState.currentPage) {
+        zoom = 1f
+        offset = Offset.Zero
+    }
 
     // スライドショー: 3 秒ごとに次の写真へ
     LaunchedEffect(playing, pagerState.currentPage) {
@@ -998,23 +1037,103 @@ private fun HistoryViewer(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onSizeChanged { boxSize = it }
+    ) {
         HorizontalPager(
             state = pagerState,
+            userScrollEnabled = !zoomed,
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             val photo = photos[page]
             val bitmap by produceState<Bitmap?>(initialValue = null, key1 = photo.key) {
                 value = withContext(Dispatchers.IO) { HistoryStore.loadFull(context, photo) }
             }
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (page == pagerState.currentPage) {
+                LaunchedEffect(bitmap) {
+                    pageBitmapSize = bitmap?.let { IntSize(it.width, it.height) } ?: IntSize.Zero
+                }
+            }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (zoom > 1f) {
+                                    zoom = 1f
+                                    offset = Offset.Zero
+                                } else {
+                                    zoom = 2.5f
+                                    offset = Offset.Zero
+                                }
+                            },
+                        )
+                    }
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            var zoomAccum = 1f
+                            var panAccum = Offset.Zero
+                            var pastTouchSlop = false
+                            val touchSlop = viewConfiguration.touchSlop
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent()
+                                val canceled = event.changes.any { it.isConsumed }
+                                if (!canceled) {
+                                    val zoomChange = event.calculateZoom()
+                                    val panChange = event.calculatePan()
+                                    if (!pastTouchSlop) {
+                                        zoomAccum *= zoomChange
+                                        panAccum += panChange
+                                        val centroidSize = event.calculateCentroidSize(useCurrent = false)
+                                        val zoomMotion = abs(1f - zoomAccum) * centroidSize
+                                        val panMotion = panAccum.getDistance()
+                                        // 等倍のときは指1本のドラッグを Pager の左右スワイプに任せ、ピンチだけを拾う
+                                        if (zoomMotion > touchSlop || (zoom > 1.01f && panMotion > touchSlop)) {
+                                            pastTouchSlop = true
+                                        }
+                                    }
+                                    if (pastTouchSlop) {
+                                        val newZoom = (zoom * zoomChange).coerceIn(1f, 6f)
+                                        zoom = newZoom
+                                        offset = if (newZoom <= 1f) {
+                                            Offset.Zero
+                                        } else {
+                                            clampHistoryOffset(
+                                                offset + panChange,
+                                                pageBitmapSize,
+                                                boxSize,
+                                                newZoom,
+                                            )
+                                        }
+                                        event.changes.forEach { change ->
+                                            if (change.position != change.previousPosition) change.consume()
+                                        }
+                                    }
+                                }
+                            } while (!canceled && event.changes.any { it.pressed })
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
                 val bmp = bitmap
                 if (bmp != null) {
                     Image(
                         bitmap = bmp.asImageBitmap(),
                         contentDescription = photo.name,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = zoom
+                                scaleY = zoom
+                                translationX = offset.x
+                                translationY = offset.y
+                            },
                     )
                 } else {
                     CircularProgressIndicator(Modifier.size(28.dp), color = KxAccent, strokeWidth = 2.dp)
