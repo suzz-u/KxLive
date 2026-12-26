@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cam Tether - 表示設定</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0A0C10; color: #F4F6F9; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; -webkit-font-smoothing: antialiased; }
+  .screen { width: 100%; height: 100vh; background: #0A0C10; display: flex; flex-direction: column; }
+  .top { display: flex; align-items: center; padding: 46px 10px 8px; flex: none; }
+  .back { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+  .title { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -.2px; margin-left: 2px; }
+  .line { height: 1px; background: rgba(255,255,255,.06); flex: none; }
+  .body { padding: 14px 16px; overflow: hidden; }
+  .label { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .3px; color: #9AA3AF; }
+  .card { margin-top: 8px; border-radius: 16px; background: #14171D; border: 1px solid rgba(255,255,255,.06); padding: 12px 14px; }
+  .row { display: flex; align-items: center; }
+  .row + .row { margin-top: 4px; }
+  .grow { flex: 1; min-width: 0; }
+  .t { font-size: 14px; line-height: 19px; font-weight: 500; }
+  .d { margin-top: 2px; font-size: 11px; line-height: 15px; color: #9AA3AF; }
+  .val { font-size: 12px; line-height: 16px; font-weight: 500; color: #9AA3AF; }
+  .slider { position: relative; height: 36px; display: flex; align-items: center; }
+  .track { position: absolute; left: 0; right: 0; height: 4px; border-radius: 50px; background: rgba(255,255,255,.12); }
+  .fill { position: absolute; left: 0; width: 78%; height: 4px; border-radius: 50px; background: #4FD3F7; }
+  .knob { position: absolute; left: 78%; margin-left: -9px; width: 18px; height: 18px; border-radius: 50%; background: #4FD3F7; }
+  .hair { height: 1px; background: rgba(255,255,255,.06); }
+  .sw { width: 44px; height: 24px; border-radius: 50px; background: #4FD3F7; position: relative; flex: none; margin-left: 12px; }
+  .sw i { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: #04202B; }
+  .chips { display: flex; gap: 8px; margin-top: 10px; }
+  .chip { padding: 9px 13px; border-radius: 10px; background: #222730; color: #DEE3EA; font-size: 13px; line-height: 18px; font-weight: 500; }
+  .chip.on { background: #4FD3F7; color: #04202B; font-weight: 600; }
+  .gap { height: 20px; }
+</style>
+</head>
+<body>
+  <div class="screen">
+    <div class="top">
+      <span class="back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F6F9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </span>
+      <span class="title">表示設定</span>
+    </div>
+    <div class="line"></div>
+    <div class="body">
+      <div class="label">表示</div>
+      <div class="card">
+        <div class="row">
+          <span class="t grow">画面の明るさ</span>
+          <span class="val">78%</span>
+        </div>
+        <div class="slider">
+          <span class="track"></span>
+          <span class="fill"></span>
+          <span class="knob"></span>
+        </div>
+        <div class="hair"></div>
+        <div class="row" style="margin-top:10px">
+          <div class="grow">
+            <div class="t">画面を常時点灯</div>
+            <div class="d">モニター中に画面を消灯しません</div>
+          </div>
+          <span class="sw"><i></i></span>
+        </div>
+      </div>
+
+      <div class="gap"></div>
+      <div class="label">グリッド</div>
+      <div class="card">
+        <div class="t">グリッドの種類</div>
+        <div class="d">撮影画面に表示する構図ガイド</div>
+        <div class="chips">
+          <span class="chip">なし</span>
+          <span class="chip on">三分割</span>
+          <span class="chip">黄金比</span>
+        </div>
+      </div>
+
+      <div class="gap"></div>
+      <div class="label">サウンド</div>
+      <div class="card">
+        <div class="row" style="padding:8px 0">
+          <div class="grow">
+            <div class="t">シャッター音</div>
+            <div class="d">シャッターを押したときに音を鳴らします</div>
+          </div>
+          <span class="sw"><i></i></span>
+        </div>
+        <div class="hair"></div>
+        <div class="row" style="padding:8px 0">
+          <div class="grow">
+            <div class="t">バイブ</div>
+            <div class="d">シャッターを押したときに振動します</div>
+          </div>
+          <span class="sw"><i></i></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

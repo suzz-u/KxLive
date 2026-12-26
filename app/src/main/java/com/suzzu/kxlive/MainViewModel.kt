@@ -102,7 +102,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             application, usbReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
         )
         refreshDevices()
+        _state.update { it.copy(settings = SettingsStore.load(application)) }
         checkForUpdate(userInitiated = false)
+    }
+
+    fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        val next = transform(_state.value.settings)
+        _state.update { it.copy(settings = next) }
+        SettingsStore.save(getApplication(), next)
     }
 
     // ---- デバイス一覧・接続 ----

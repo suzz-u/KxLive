@@ -3,6 +3,7 @@ package com.suzzu.kxlive
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.media.MediaActionSound
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -54,6 +55,7 @@ import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,6 +85,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -115,6 +118,7 @@ fun MonitorScreen(
     onShowLogs: () -> Unit,
     onShowHistory: () -> Unit,
     onShowImport: () -> Unit,
+    onShowSettings: () -> Unit,
 ) {
     var showHistoryViewer by remember { mutableStateOf(false) }
     if (showHistoryViewer) {
@@ -123,6 +127,7 @@ fun MonitorScreen(
     }
 
     val view = LocalView.current
+    val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
@@ -130,7 +135,6 @@ fun MonitorScreen(
     var swipeDy by remember { mutableFloatStateOf(0f) }
     var swipeJob by remember { mutableStateOf<Job?>(null) }
     var hudVisible by rememberSaveable { mutableStateOf(true) }
-    var gridOn by rememberSaveable { mutableStateOf(false) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -168,7 +172,13 @@ fun MonitorScreen(
         }
     }
 
-    // モニター中はシステムバーを隠して画面いっぱいに使う。画面も消灯しない。
+    val shutterSound = remember { MediaActionSound() }
+    DisposableEffect(Unit) {
+        runCatching { shutterSound.load(MediaActionSound.SHUTTER_CLICK) }
+        onDispose { runCatching { shutterSound.release() } }
+    }
+
+    // モニター中はシステムバーを隠して画面いっぱいに使う。
     DisposableEffect(Unit) {
         val activity = view.context.findActivity()
         val window = activity?.window
@@ -177,12 +187,41 @@ fun MonitorScreen(
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
         onDispose {
             if (window != null && controller != null) {
                 controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+
+    DisposableEffect(state.settings.keepScreenOn) {
+        val window = view.context.findActivity()?.window
+        if (window != null) {
+            if (state.settings.keepScreenOn) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    DisposableEffect(state.settings.brightness) {
+        val window = view.context.findActivity()?.window
+        val previous = window?.attributes?.screenBrightness
+        if (window != null) {
+            val attrs = window.attributes
+            attrs.screenBrightness = state.settings.brightness
+            window.attributes = attrs
+        }
+        onDispose {
+            if (window != null && previous != null) {
+                val attrs = window.attributes
+                attrs.screenBrightness = previous
+                window.attributes = attrs
             }
         }
     }
@@ -238,7 +277,12 @@ fun MonitorScreen(
 
     val onShutter: () -> Unit = {
         if (!busy) {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (state.settings.vibration) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+            if (state.settings.shutterSound) {
+                runCatching { shutterSound.play(MediaActionSound.SHUTTER_CLICK) }
+            }
             vm.onShutterPressed()
         }
     }
@@ -287,8 +331,9 @@ fun MonitorScreen(
                     }
                 }
 
-                if (gridOn) {
+                if (state.settings.gridMode != GridMode.NONE) {
                     CompositionGrid(
+                        mode = state.settings.gridMode,
                         image = image,
                         zoom = zoom,
                         modifier = Modifier.fillMaxSize(),
@@ -452,7 +497,7 @@ fun MonitorScreen(
                 MonitorMenu(
                     state = state,
                     hasImage = image != null && !image.isPreview,
-                    gridOn = gridOn,
+                    gridOn = state.settings.gridMode != GridMode.NONE,
                     onOpenTimer = { menuOpen = false; showTimerDialog = true },
                     onOpenExposure = {
                         menuOpen = false
@@ -464,7 +509,13 @@ fun MonitorScreen(
                     },
                     onShowHistory = { menuOpen = false; onShowHistory() },
                     onOpenImport = { menuOpen = false; onShowImport() },
-                    onToggleGrid = { menuOpen = false; gridOn = !gridOn },
+                    onOpenSettings = { menuOpen = false; onShowSettings() },
+                    onToggleGrid = {
+                        menuOpen = false
+                        vm.updateSettings { s ->
+                            s.copy(gridMode = if (s.gridMode == GridMode.NONE) GridMode.THIRDS else GridMode.NONE)
+                        }
+                    },
                     onShowLogs = { menuOpen = false; onShowLogs() },
                     onUpdate = {
                         menuOpen = false
@@ -671,7 +722,12 @@ private fun EmptyViewfinder(state: UiState) {
 // ---- グリッド ----
 
 @Composable
-private fun CompositionGrid(image: ImageFrame?, zoom: Float, modifier: Modifier = Modifier) {
+private fun CompositionGrid(
+    mode: GridMode,
+    image: ImageFrame?,
+    zoom: Float,
+    modifier: Modifier = Modifier,
+) {
     Canvas(modifier) {
         val stroke = 1.dp.toPx()
         val color = Color.White.copy(alpha = 0.22f)
@@ -680,16 +736,21 @@ private fun CompositionGrid(image: ImageFrame?, zoom: Float, modifier: Modifier 
         var w = size.width
         var h = size.height
         if (image != null && zoom <= 1.01f) {
-            // 写真の表示範囲に合わせて三分割線を引く
+            // 写真の表示範囲に合わせて構図ガイドを引く
             val scale = minOf(size.width / image.width, size.height / image.height)
             w = image.width * scale
             h = image.height * scale
             l = (size.width - w) / 2f
             t = (size.height - h) / 2f
         }
-        for (i in 1..2) {
-            val x = l + w * i / 3f
-            val y = t + h * i / 3f
+        val positions = when (mode) {
+            GridMode.THIRDS -> floatArrayOf(1f / 3f, 2f / 3f)
+            GridMode.GOLDEN -> floatArrayOf(0.381966f, 0.618034f)
+            GridMode.NONE -> floatArrayOf()
+        }
+        for (p in positions) {
+            val x = l + w * p
+            val y = t + h * p
             drawLine(color, Offset(x, t), Offset(x, t + h), stroke)
             drawLine(color, Offset(l, y), Offset(l + w, y), stroke)
         }
@@ -1060,6 +1121,7 @@ private fun MonitorMenu(
     onShowDetails: () -> Unit,
     onShowHistory: () -> Unit,
     onOpenImport: () -> Unit,
+    onOpenSettings: () -> Unit,
     onToggleGrid: () -> Unit,
     onShowLogs: () -> Unit,
     onUpdate: () -> Unit,
@@ -1110,6 +1172,7 @@ private fun MonitorMenu(
             onClick = onToggleGrid,
         )
         MonitorMenuItem(Icons.Outlined.Description, "ログを表示", onClick = onShowLogs)
+        MonitorMenuItem(Icons.Outlined.Settings, "表示設定", onClick = onOpenSettings)
         MonitorMenuDivider()
         MonitorMenuItem(
             icon = Icons.Outlined.Refresh,

@@ -145,4 +145,5 @@ data class UiState(
     val cameraImporting: Boolean = false,
     val cameraImportDone: Int = 0,
     val cameraImportTotal: Int = 0,
+    val settings: AppSettings = AppSettings(),
 )

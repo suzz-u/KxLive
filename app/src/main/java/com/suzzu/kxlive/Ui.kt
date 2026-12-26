@@ -64,6 +64,7 @@ fun KxApp(state: UiState, viewModel: MainViewModel) {
     var showLogs by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.connected) {
         if (!state.connected) showImport = false
@@ -72,6 +73,8 @@ fun KxApp(state: UiState, viewModel: MainViewModel) {
     Box(Modifier.fillMaxSize().background(KxBlack)) {
         if (showHistory) {
             HistoryScreen(onClose = { showHistory = false })
+        } else if (showSettings) {
+            DisplaySettingsScreen(state = state, vm = viewModel, onClose = { showSettings = false })
         } else if (showImport && state.connected) {
             CameraImportScreen(vm = viewModel, state = state, onClose = { showImport = false })
         } else if (state.connected) {
@@ -81,6 +84,7 @@ fun KxApp(state: UiState, viewModel: MainViewModel) {
                 onShowLogs = { showLogs = true },
                 onShowHistory = { showHistory = true },
                 onShowImport = { showImport = true },
+                onShowSettings = { showSettings = true },
             )
         } else {
             ConnectScreen(

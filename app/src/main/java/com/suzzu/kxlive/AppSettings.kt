@@ -1,0 +1,52 @@
+package com.suzzu.kxlive
+
+import android.content.Context
+
+enum class GridMode(val label: String) {
+    NONE("なし"),
+    THIRDS("三分割"),
+    GOLDEN("黄金比"),
+}
+
+data class AppSettings(
+    val brightness: Float = 0.8f,
+    val keepScreenOn: Boolean = true,
+    val gridMode: GridMode = GridMode.NONE,
+    val shutterSound: Boolean = true,
+    val vibration: Boolean = true,
+)
+
+/** 表示・操作の設定を端末に保存する。 */
+object SettingsStore {
+    private const val PREFS_NAME = "kx_display_settings"
+    private const val KEY_BRIGHTNESS = "brightness"
+    private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+    private const val KEY_GRID_MODE = "grid_mode"
+    private const val KEY_SHUTTER_SOUND = "shutter_sound"
+    private const val KEY_VIBRATION = "vibration"
+
+    fun load(context: Context): AppSettings {
+        val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val grid = runCatching {
+            GridMode.valueOf(p.getString(KEY_GRID_MODE, GridMode.NONE.name) ?: GridMode.NONE.name)
+        }.getOrDefault(GridMode.NONE)
+        return AppSettings(
+            brightness = p.getFloat(KEY_BRIGHTNESS, 0.8f).coerceIn(0.05f, 1f),
+            keepScreenOn = p.getBoolean(KEY_KEEP_SCREEN_ON, true),
+            gridMode = grid,
+            shutterSound = p.getBoolean(KEY_SHUTTER_SOUND, true),
+            vibration = p.getBoolean(KEY_VIBRATION, true),
+        )
+    }
+
+    fun save(context: Context, settings: AppSettings) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_BRIGHTNESS, settings.brightness)
+            .putBoolean(KEY_KEEP_SCREEN_ON, settings.keepScreenOn)
+            .putString(KEY_GRID_MODE, settings.gridMode.name)
+            .putBoolean(KEY_SHUTTER_SOUND, settings.shutterSound)
+            .putBoolean(KEY_VIBRATION, settings.vibration)
+            .apply()
+    }
+}
