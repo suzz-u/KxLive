@@ -1,7 +1,9 @@
 package com.suzzu.kxlive
 
+import android.content.ClipData
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -9,6 +11,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.LruCache
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,10 +41,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -69,6 +74,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -198,6 +205,43 @@ private object HistoryStore {
                 context.contentResolver.openInputStream(photo.uri)
             }
         }.getOrNull()
+
+    /** 端末 (Pictures/KxLive) から写真を削除する。 */
+    fun deletePhoto(context: Context, photo: HistoryPhoto): Boolean {
+        val deleted = runCatching {
+            if (photo.uri.scheme == "file") {
+                val path = photo.uri.path ?: return@runCatching false
+                File(path).delete()
+            } else {
+                context.contentResolver.delete(photo.uri, null, null) > 0
+            }
+        }.getOrDefault(false)
+        if (deleted) thumbCache.remove(photo.key)
+        return deleted
+    }
+
+    /** 共有シートで写真を送る。 */
+    fun sharePhoto(context: Context, photo: HistoryPhoto): Boolean = runCatching {
+        val uri = shareUri(context, photo)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/jpeg"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newUri(context.contentResolver, "photo", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(intent, "写真を共有").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
+    }.isSuccess
+
+    private fun shareUri(context: Context, photo: HistoryPhoto): Uri {
+        if (photo.uri.scheme == "content") return photo.uri
+        val path = photo.uri.path ?: return photo.uri
+        return runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(path))
+        }.getOrDefault(photo.uri)
+    }
 }
 
 @Composable
@@ -230,6 +274,9 @@ fun HistoryScreen(onClose: () -> Unit) {
             photos = loaded,
             initialIndex = index.coerceIn(0, loaded.lastIndex),
             onBack = { viewerIndex = null },
+            onPhotoDeleted = { deleted ->
+                photos = photos?.filterNot { it.key == deleted.key }
+            },
         )
     } else {
         HistoryGrid(
@@ -266,6 +313,9 @@ fun HistoryViewerOverlay(initialIndex: Int, onClose: () -> Unit) {
             photos = loaded,
             initialIndex = initialIndex.coerceIn(0, loaded.lastIndex),
             onBack = onClose,
+            onPhotoDeleted = { deleted ->
+                photos = photos?.filterNot { it.key == deleted.key }
+            },
         )
     } else {
         Box(Modifier.fillMaxSize().background(KxBlack)) {
@@ -481,11 +531,14 @@ private fun HistoryViewer(
     photos: List<HistoryPhoto>,
     initialIndex: Int,
     onBack: () -> Unit,
+    onPhotoDeleted: (HistoryPhoto) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = initialIndex) { photos.size }
     var playing by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
 
     // スライドショー: 3 秒ごとに次の写真へ
     LaunchedEffect(playing, pagerState.currentPage) {
@@ -551,6 +604,36 @@ private fun HistoryViewer(
                 fontWeight = FontWeight.Medium,
                 style = KxNumberStyle,
             )
+            Spacer(Modifier.width(6.dp))
+            KxIconButton(
+                icon = Icons.Outlined.Share,
+                contentDescription = "共有",
+                onClick = {
+                    val photo = photos.getOrNull(pagerState.currentPage)
+                    if (photo != null && !HistoryStore.sharePhoto(context, photo)) {
+                        Toast.makeText(context, "共有できませんでした", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                size = 38.dp,
+                iconSize = 18.dp,
+                tint = KxText,
+                background = Color(0x4D000000),
+                borderColor = KxStroke,
+            )
+            Spacer(Modifier.width(4.dp))
+            KxIconButton(
+                icon = Icons.Outlined.Delete,
+                contentDescription = "削除",
+                onClick = {
+                    playing = false
+                    confirmDelete = true
+                },
+                size = 38.dp,
+                iconSize = 18.dp,
+                tint = KxText,
+                background = Color(0x4D000000),
+                borderColor = KxStroke,
+            )
             Spacer(Modifier.width(8.dp))
             Row(
                 modifier = Modifier
@@ -588,6 +671,71 @@ private fun HistoryViewer(
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
+            }
+        }
+    }
+
+    if (confirmDelete) {
+        Dialog(onDismissRequest = { if (!deleting) confirmDelete = false }) {
+            KxDialogSurface {
+                Column(Modifier.padding(20.dp)) {
+                    Text(
+                        "この写真を削除しますか？",
+                        color = KxText,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "端末の Pictures/KxLive から削除します。元に戻せません。",
+                        color = KxTextDim,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.weight(1f))
+                        KxTextButton(
+                            text = "キャンセル",
+                            onClick = { confirmDelete = false },
+                            enabled = !deleting,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        KxPrimaryButton(
+                            text = if (deleting) "削除中…" else "削除する",
+                            onClick = {
+                                val photo = photos.getOrNull(pagerState.currentPage)
+                                if (photo != null && !deleting) {
+                                    deleting = true
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) {
+                                            HistoryStore.deletePhoto(context, photo)
+                                        }
+                                        deleting = false
+                                        confirmDelete = false
+                                        if (!ok) {
+                                            Toast.makeText(context, "削除できませんでした", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            playing = false
+                                            if (photos.size <= 1) {
+                                                onPhotoDeleted(photo)
+                                                onBack()
+                                            } else {
+                                                if (pagerState.currentPage >= photos.lastIndex) {
+                                                    runCatching { pagerState.scrollToPage(photos.lastIndex - 1) }
+                                                }
+                                                onPhotoDeleted(photo)
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !deleting,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        )
+                    }
+                }
             }
         }
     }
