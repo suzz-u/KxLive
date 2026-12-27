@@ -6,14 +6,16 @@ import android.media.AudioTrack
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** セルフタイマーのカウントダウンに合わせて合図の音を鳴らす。 */
+/** セルフタイマーのカウントダウンやインターバル撮影の完了に合わせて合図の音を鳴らす。 */
 class CountdownTone {
     private var tickTrack: AudioTrack? = null
     private var finalTrack: AudioTrack? = null
+    private var completeTrack: AudioTrack? = null
 
     fun prepare() {
         if (tickTrack == null) tickTrack = buildTrack(TICK_HZ, 70, 0.45f)
         if (finalTrack == null) finalTrack = buildTrack(FINAL_HZ, 150, 0.75f)
+        if (completeTrack == null) completeTrack = buildTrack(COMPLETE_HZ, 220, 0.7f)
     }
 
     /** 残り秒数の合図（低めの短い音）。 */
@@ -22,11 +24,16 @@ class CountdownTone {
     /** 撮影直前の合図（高めの音）。 */
     fun final() = play(finalTrack)
 
+    /** インターバル撮影の完了の合図。 */
+    fun complete() = play(completeTrack)
+
     fun release() {
         runCatching { tickTrack?.release() }
         runCatching { finalTrack?.release() }
+        runCatching { completeTrack?.release() }
         tickTrack = null
         finalTrack = null
+        completeTrack = null
     }
 
     private fun play(track: AudioTrack?) {
@@ -74,5 +81,6 @@ class CountdownTone {
     private companion object {
         const val TICK_HZ = 880.0
         const val FINAL_HZ = 1760.0
+        const val COMPLETE_HZ = 1318.5
     }
 }

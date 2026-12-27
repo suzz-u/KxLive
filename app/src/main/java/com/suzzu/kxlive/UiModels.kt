@@ -142,6 +142,8 @@ data class UiState(
     val intervalRunning: Boolean = false,
     val intervalRemaining: Int = 0,
     val intervalNextIn: Int = 0,
+    /** インターバル撮影が最後まで終わった回数 (完了の合図を 1 回だけ出すために使う)。 */
+    val intervalFinishedCue: Int = 0,
     val canShootControl: Boolean = false,
     val shootControlBusy: Boolean = false,
     val focusState: FocusState = FocusState.IDLE,

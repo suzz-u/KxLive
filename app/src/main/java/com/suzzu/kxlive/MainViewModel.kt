@@ -357,6 +357,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 intervalRunning = false,
                 intervalRemaining = 0,
                 intervalNextIn = 0,
+                intervalFinishedCue = 0,
                 canShootControl = false,
                 shootControlBusy = false,
                 focusState = FocusState.IDLE,
@@ -392,6 +393,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 intervalRunning = false,
                 intervalRemaining = 0,
                 intervalNextIn = 0,
+                intervalFinishedCue = 0,
                 canShootControl = false,
                 shootControlBusy = false,
                 focusState = FocusState.IDLE,
@@ -969,6 +971,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         intervalJob = viewModelScope.launch {
             val myJob = coroutineContext[Job]
             var remaining = count
+            var completed = false
             try {
                 while (isActive && remaining > 0 && _state.value.connected) {
                     var waited = 0
@@ -999,15 +1002,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     remaining--
                     _state.update { it.copy(intervalRemaining = remaining) }
                 }
+                completed = remaining <= 0 && _state.value.connected
             } finally {
                 if (intervalJob === myJob) {
                     intervalJob = null
                     _state.update {
-                        it.copy(intervalRunning = false, intervalRemaining = 0, intervalNextIn = 0)
+                        it.copy(
+                            intervalRunning = false,
+                            intervalRemaining = 0,
+                            intervalNextIn = 0,
+                            notice = if (completed) "インターバル撮影が終わりました" else it.notice,
+                            intervalFinishedCue = if (completed) it.intervalFinishedCue + 1 else it.intervalFinishedCue,
+                        )
                     }
+                    if (completed) log("インターバル撮影が完了しました")
                 }
             }
         }
+    }
+
+    /** インターバル撮影の完了の合図を鳴らし終えたら呼ぶ。 */
+    fun consumeIntervalFinishedCue() {
+        _state.update { if (it.intervalFinishedCue == 0) it else it.copy(intervalFinishedCue = 0) }
     }
 
     fun stopInterval() {

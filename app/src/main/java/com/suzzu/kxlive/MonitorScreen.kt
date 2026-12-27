@@ -224,6 +224,16 @@ fun MonitorScreen(
         }
     }
 
+    // インターバル撮影が最後まで終わったときの完了の合図。
+    LaunchedEffect(state.intervalFinishedCue) {
+        if (state.intervalFinishedCue == 0) return@LaunchedEffect
+        if (state.settings.shutterSound) countdownTone.complete()
+        if (state.settings.vibration) {
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        }
+        vm.consumeIntervalFinishedCue()
+    }
+
     // モニター中はシステムバーを隠して画面いっぱいに使う。
     DisposableEffect(Unit) {
         val activity = view.context.findActivity()
