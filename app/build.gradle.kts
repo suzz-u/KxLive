@@ -14,8 +14,8 @@ android {
         applicationId = "com.suzzu.kxlive"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "0.33.0"
+        versionCode = 36
+        versionName = "0.34.0"
 
         val buildTime = System.currentTimeMillis()
         buildConfigField("long", "BUILD_TIME_MS", "${buildTime}L")

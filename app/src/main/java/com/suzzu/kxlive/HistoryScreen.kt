@@ -261,6 +261,33 @@ private object HistoryStore {
         context.startActivity(chooser)
     }.isSuccess
 
+    /** 共有シートで複数の写真をまとめて送る。 */
+    fun sharePhotos(context: Context, photos: List<HistoryPhoto>): Boolean {
+        if (photos.isEmpty()) return false
+        if (photos.size == 1) return sharePhoto(context, photos[0])
+        return runCatching {
+            val first = shareUri(context, photos.first())
+            val uris = ArrayList<Uri>(photos.size)
+            uris.add(first)
+            val clip = ClipData.newUri(context.contentResolver, "photos", first)
+            for (i in 1 until photos.size) {
+                val uri = shareUri(context, photos[i])
+                uris.add(uri)
+                clip.addItem(ClipData.Item(uri))
+            }
+            val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = "image/jpeg"
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                clipData = clip
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(intent, "写真を共有").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+        }.isSuccess
+    }
+
     private fun shareUri(context: Context, photo: HistoryPhoto): Uri {
         if (photo.uri.scheme == "content") return photo.uri
         val path = photo.uri.path ?: return photo.uri
@@ -556,6 +583,22 @@ private fun HistoryGrid(
                 modifier = Modifier.weight(1f),
             )
             if (selecting) {
+                KxIconButton(
+                    icon = Icons.Outlined.Share,
+                    contentDescription = "選択した写真を共有",
+                    onClick = {
+                        val chosen = visible.orEmpty().filter { it.key in selected }
+                        if (chosen.isNotEmpty() && !HistoryStore.sharePhotos(context, chosen)) {
+                            Toast.makeText(context, "共有できませんでした", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    enabled = selected.isNotEmpty(),
+                    size = 38.dp,
+                    iconSize = 18.dp,
+                    tint = if (selected.isNotEmpty()) KxText else KxTextFaint,
+                    background = Color(0x12FFFFFF),
+                )
+                Spacer(Modifier.width(4.dp))
                 KxIconButton(
                     icon = Icons.Outlined.Delete,
                     contentDescription = "選択した写真を削除",
