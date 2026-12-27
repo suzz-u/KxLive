@@ -468,6 +468,14 @@ fun HistoryScreen(onClose: () -> Unit) {
                     FavoriteStore.save(context, next)
                 }
             },
+            onAddFavorites = { added ->
+                val names = added.map { it.name }.toSet()
+                val next = favorites + names
+                if (next != favorites) {
+                    favorites = next
+                    FavoriteStore.save(context, next)
+                }
+            },
             onClose = onClose,
             onReload = { reloadToken++ },
         )
@@ -584,6 +592,7 @@ private fun HistoryGrid(
     onChangeColumns: (Int) -> Unit,
     onOpen: (HistoryPhoto) -> Unit,
     onPhotosDeleted: (List<HistoryPhoto>) -> Unit,
+    onAddFavorites: (List<HistoryPhoto>) -> Unit,
     onClose: () -> Unit,
     onReload: () -> Unit,
 ) {
@@ -656,6 +665,21 @@ private fun HistoryGrid(
                 modifier = Modifier.weight(1f),
             )
             if (selecting) {
+                KxIconButton(
+                    icon = Icons.Outlined.Star,
+                    contentDescription = "選択した写真をお気に入りに追加",
+                    onClick = {
+                        val chosen = visible.orEmpty().filter { it.key in selected && it.name !in favorites }
+                        if (chosen.isNotEmpty()) onAddFavorites(chosen)
+                        exitSelection()
+                    },
+                    enabled = selected.isNotEmpty(),
+                    size = 38.dp,
+                    iconSize = 18.dp,
+                    tint = if (selected.isNotEmpty()) KxText else KxTextFaint,
+                    background = Color(0x12FFFFFF),
+                )
+                Spacer(Modifier.width(4.dp))
                 KxIconButton(
                     icon = Icons.Outlined.Share,
                     contentDescription = "選択した写真を共有",
@@ -802,6 +826,7 @@ private fun HistoryGrid(
             else -> HistoryDayList(
                 groups = groups,
                 columns = columns,
+                favorites = favorites,
                 selected = selected,
                 onPhotoClick = { photo ->
                     if (selecting) {
@@ -900,6 +925,7 @@ private fun HistoryGrid(
 private fun HistoryDayList(
     groups: List<HistoryDayGroup>,
     columns: Int,
+    favorites: Set<String>,
     selected: Set<String>,
     onPhotoClick: (HistoryPhoto) -> Unit,
     onPhotoLongClick: (HistoryPhoto) -> Unit,
@@ -926,6 +952,7 @@ private fun HistoryDayList(
                     row.forEach { photo ->
                         HistoryThumb(
                             photo = photo,
+                            favorite = photo.name in favorites,
                             selected = photo.key in selected,
                             onClick = { onPhotoClick(photo) },
                             onLongClick = { onPhotoLongClick(photo) },
@@ -1215,6 +1242,7 @@ private class PhotoPrintAdapter(
 @Composable
 private fun HistoryThumb(
     photo: HistoryPhoto,
+    favorite: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -1247,7 +1275,11 @@ private fun HistoryThumb(
                 onLongClick = onLongClick,
                 onClick = onClick,
             )
-            .semantics { contentDescription = photo.name + if (selected) " 選択中" else "" },
+            .semantics {
+                contentDescription = photo.name +
+                    (if (favorite) " お気に入り" else "") +
+                    (if (selected) " 選択中" else "")
+            },
         contentAlignment = Alignment.Center,
     ) {
         val bmp = bitmap
@@ -1265,6 +1297,24 @@ private fun HistoryThumb(
                 tint = KxTextFaint,
                 modifier = Modifier.size(22.dp),
             )
+        }
+        if (favorite) {
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x99000000)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.Star,
+                    contentDescription = null,
+                    tint = KxAccent,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
         }
         if (selected) {
             Box(
