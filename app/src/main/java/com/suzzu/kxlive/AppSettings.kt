@@ -8,6 +8,9 @@ enum class GridMode(val label: String) {
     GOLDEN("黄金比"),
 }
 
+/** スライドショーで次の写真に進むまでの間隔 (秒) の選択肢。 */
+val SLIDESHOW_SECONDS = listOf(2, 3, 5)
+
 data class AppSettings(
     val brightness: Float = 0.8f,
     val keepScreenOn: Boolean = true,
@@ -16,6 +19,7 @@ data class AppSettings(
     val vibration: Boolean = true,
     val autoConnect: Boolean = true,
     val showHistogram: Boolean = false,
+    val slideshowSeconds: Int = 3,
 )
 
 data class RememberedCamera(val vendorId: Int, val productId: Int)
@@ -30,6 +34,7 @@ object SettingsStore {
     private const val KEY_VIBRATION = "vibration"
     private const val KEY_AUTO_CONNECT = "auto_connect"
     private const val KEY_SHOW_HISTOGRAM = "show_histogram"
+    private const val KEY_SLIDESHOW_SECONDS = "slideshow_seconds"
     private const val KEY_LAST_VENDOR_ID = "last_vendor_id"
     private const val KEY_LAST_PRODUCT_ID = "last_product_id"
 
@@ -46,6 +51,8 @@ object SettingsStore {
             vibration = p.getBoolean(KEY_VIBRATION, true),
             autoConnect = p.getBoolean(KEY_AUTO_CONNECT, true),
             showHistogram = p.getBoolean(KEY_SHOW_HISTOGRAM, false),
+            slideshowSeconds = p.getInt(KEY_SLIDESHOW_SECONDS, 3)
+                .takeIf { it in SLIDESHOW_SECONDS } ?: 3,
         )
     }
 
@@ -59,6 +66,7 @@ object SettingsStore {
             .putBoolean(KEY_VIBRATION, settings.vibration)
             .putBoolean(KEY_AUTO_CONNECT, settings.autoConnect)
             .putBoolean(KEY_SHOW_HISTOGRAM, settings.showHistogram)
+            .putInt(KEY_SLIDESHOW_SECONDS, settings.slideshowSeconds)
             .apply()
     }
 
