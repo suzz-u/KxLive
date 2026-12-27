@@ -63,6 +63,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -316,6 +317,23 @@ private object FavoriteStore {
     }
 }
 
+/** 撮影履歴の並び順を端末に保存する。 */
+private object HistorySortStore {
+    private const val PREFS_NAME = "kx_history_view"
+    private const val KEY_ASCENDING = "sort_ascending"
+
+    fun load(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ASCENDING, false)
+
+    fun save(context: Context, ascending: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_ASCENDING, ascending)
+            .apply()
+    }
+}
+
 @Composable
 fun HistoryScreen(onClose: () -> Unit) {
     val context = LocalContext.current
@@ -324,6 +342,7 @@ fun HistoryScreen(onClose: () -> Unit) {
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var favorites by remember { mutableStateOf<Set<String>>(emptySet()) }
     var favoritesOnly by remember { mutableStateOf(false) }
+    var sortAscending by remember { mutableStateOf(false) }
     var reloadToken by remember { mutableIntStateOf(0) }
 
     fun updateFavorite(photo: HistoryPhoto, favorite: Boolean) {
@@ -334,10 +353,18 @@ fun HistoryScreen(onClose: () -> Unit) {
         }
     }
 
+    fun updateSort(ascending: Boolean) {
+        if (sortAscending != ascending) {
+            sortAscending = ascending
+            HistorySortStore.save(context, ascending)
+        }
+    }
+
     LaunchedEffect(reloadToken) {
         photos = null
         error = null
         favorites = withContext(Dispatchers.IO) { FavoriteStore.load(context) }
+        sortAscending = withContext(Dispatchers.IO) { HistorySortStore.load(context) }
         withContext(Dispatchers.IO) { runCatching { HistoryStore.loadPhotos(context) } }
             .onSuccess { photos = it }
             .onFailure {
@@ -355,8 +382,8 @@ fun HistoryScreen(onClose: () -> Unit) {
     // 「お気に入り」に切り替えているときは、全画面表示もお気に入りだけを対象にする
     val viewerPhotos = when {
         loaded == null -> null
-        favoritesOnly -> loaded.filter { it.name in favorites }
-        else -> loaded
+        favoritesOnly -> sortedHistory(loaded.filter { it.name in favorites }, sortAscending)
+        else -> sortedHistory(loaded, sortAscending)
     }
 
     LaunchedEffect(index, viewerPhotos) {
@@ -386,6 +413,8 @@ fun HistoryScreen(onClose: () -> Unit) {
             favorites = favorites,
             favoritesOnly = favoritesOnly,
             onChangeFavoritesOnly = { favoritesOnly = it },
+            sortAscending = sortAscending,
+            onChangeSortAscending = { updateSort(it) },
             onOpen = { photo ->
                 val target = viewerPhotos?.indexOfFirst { it.key == photo.key } ?: -1
                 if (target >= 0) viewerIndex = target
@@ -510,6 +539,8 @@ private fun HistoryGrid(
     favorites: Set<String>,
     favoritesOnly: Boolean,
     onChangeFavoritesOnly: (Boolean) -> Unit,
+    sortAscending: Boolean,
+    onChangeSortAscending: (Boolean) -> Unit,
     onOpen: (HistoryPhoto) -> Unit,
     onPhotosDeleted: (List<HistoryPhoto>) -> Unit,
     onClose: () -> Unit,
@@ -522,7 +553,8 @@ private fun HistoryGrid(
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val visible = photos?.let { list ->
-        if (favoritesOnly) list.filter { it.name in favorites } else list
+        val filtered = if (favoritesOnly) list.filter { it.name in favorites } else list
+        sortedHistory(filtered, sortAscending)
     }
     val today = remember { LocalDate.now() }
     val groups = remember(visible, today) {
@@ -651,6 +683,38 @@ private fun HistoryGrid(
                     enabled = true,
                     onClick = { onChangeFavoritesOnly(true) },
                 )
+                Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF222730))
+                        .clickable(role = Role.Button) { onChangeSortAscending(!sortAscending) }
+                        .semantics {
+                            contentDescription = if (sortAscending) {
+                                "古い順に並べ替え中。タップで新しい順"
+                            } else {
+                                "新しい順に並べ替え中。タップで古い順"
+                            }
+                        }
+                        .padding(horizontal = 11.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Outlined.SwapVert,
+                        contentDescription = null,
+                        tint = KxTextDim,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        if (sortAscending) "古い順" else "新しい順",
+                        color = KxText,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
             }
             KxHairline()
         }
@@ -836,6 +900,10 @@ private data class HistoryDayGroup(
     val label: String,
     val photos: List<HistoryPhoto>,
 )
+
+/** 選んだ並び順 (新しい順 / 古い順) に写真を並べ替える。 */
+private fun sortedHistory(photos: List<HistoryPhoto>, ascending: Boolean): List<HistoryPhoto> =
+    if (ascending) photos.sortedBy { it.dateMs } else photos.sortedByDescending { it.dateMs }
 
 /** 写真を撮影日ごとのまとまりに分ける (並び順は元の新しい順のまま)。 */
 private fun groupHistoryByDay(photos: List<HistoryPhoto>, today: LocalDate): List<HistoryDayGroup> {

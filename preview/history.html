@@ -14,9 +14,10 @@
   .count { font-size: 12px; font-weight: 500; color: #9AA3AF; padding-right: 6px; }
   .refresh { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.07); display: flex; align-items: center; justify-content: center; }
   .line { height: 1px; background: rgba(255,255,255,.06); flex: none; }
-  .chips { display: flex; gap: 8px; padding: 10px 12px; flex: none; }
+  .chips { display: flex; gap: 8px; align-items: center; padding: 10px 12px; flex: none; }
   .chip { padding: 9px 13px; border-radius: 10px; background: #222730; color: #DEE3EA; font-size: 13px; line-height: 18px; font-weight: 500; }
   .chip.on { background: #4FD3F7; color: #04202B; font-weight: 600; }
+  .sort { margin-left: auto; display: flex; align-items: center; gap: 5px; padding: 9px 11px; border-radius: 10px; background: #222730; color: #F4F6F9; font-size: 13px; line-height: 18px; font-weight: 500; }
   .grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px 12px 12px; align-content: start; overflow: hidden; }
   .day { grid-column: 1 / -1; display: flex; align-items: center; padding: 10px 2px 4px; }
   .day b { flex: 1; font-size: 14px; line-height: 20px; font-weight: 600; }
@@ -53,6 +54,10 @@
     <div class="chips">
       <span class="chip on">すべて</span>
       <span class="chip">お気に入り</span>
+      <span class="sort">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v16M8 20l-3-3M8 20l3-3M16 20V4M16 4l-3 3M16 4l3 3"/></svg>
+        新しい順
+      </span>
     </div>
     <div class="line"></div>
     <div class="grid">
