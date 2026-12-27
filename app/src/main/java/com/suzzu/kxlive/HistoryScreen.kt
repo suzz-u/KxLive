@@ -6,9 +6,21 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
 import android.provider.MediaStore
 import android.util.LruCache
 import android.widget.Toast
@@ -60,6 +72,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Star
@@ -104,6 +117,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.time.Instant
 import java.time.LocalDate
@@ -1046,6 +1060,96 @@ private fun HistoryPhotoDetailsDialog(context: Context, photo: HistoryPhoto, onD
     }
 }
 
+/** Android の印刷画面を開いて写真を印刷する。開けなかったら false。 */
+private fun printHistoryPhoto(context: Context, name: String, bitmap: Bitmap): Boolean = runCatching {
+    val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+        ?: throw IllegalStateException("印刷サービスがありません")
+    val landscape = bitmap.width > bitmap.height
+    val mediaSize = if (landscape) {
+        PrintAttributes.MediaSize.ISO_A4.asLandscape()
+    } else {
+        PrintAttributes.MediaSize.ISO_A4.asPortrait()
+    }
+    val pageWidth = if (landscape) 842 else 595
+    val pageHeight = if (landscape) 595 else 842
+    val attributes = PrintAttributes.Builder()
+        .setMediaSize(mediaSize)
+        .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
+        .build()
+    printManager.print(
+        "Cam Tether - $name",
+        PhotoPrintAdapter(name, bitmap, pageWidth, pageHeight),
+        attributes,
+    )
+}.getOrDefault(false)
+
+/** 1 ページの PDF に写真を収めて印刷するアダプター。 */
+private class PhotoPrintAdapter(
+    private val fileName: String,
+    private val bitmap: Bitmap,
+    private val pageWidth: Int,
+    private val pageHeight: Int,
+) : PrintDocumentAdapter() {
+    override fun onLayout(
+        oldAttributes: PrintAttributes?,
+        newAttributes: PrintAttributes?,
+        cancellationSignal: CancellationSignal?,
+        callback: LayoutResultCallback?,
+        extras: Bundle?,
+    ) {
+        if (cancellationSignal?.isCanceled == true) {
+            callback?.onLayoutCancelled()
+            return
+        }
+        val info = PrintDocumentInfo.Builder(fileName)
+            .setContentType(PrintDocumentInfo.CONTENT_TYPE_PHOTO)
+            .setPageCount(1)
+            .build()
+        callback?.onLayoutFinished(info, true)
+    }
+
+    override fun onWrite(
+        pages: Array<out PageRange>?,
+        destination: ParcelFileDescriptor?,
+        cancellationSignal: CancellationSignal?,
+        callback: WriteResultCallback?,
+    ) {
+        if (destination == null) {
+            callback?.onWriteFailed(null)
+            return
+        }
+        Thread {
+            try {
+                val pdf = PdfDocument()
+                val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+                page.canvas.drawColor(android.graphics.Color.WHITE)
+                val scale = minOf(
+                    pageWidth.toFloat() / bitmap.width,
+                    pageHeight.toFloat() / bitmap.height,
+                )
+                val drawW = bitmap.width * scale
+                val drawH = bitmap.height * scale
+                val left = (pageWidth - drawW) / 2f
+                val top = (pageHeight - drawH) / 2f
+                page.canvas.drawBitmap(
+                    bitmap,
+                    Rect(0, 0, bitmap.width, bitmap.height),
+                    RectF(left, top, left + drawW, top + drawH),
+                    Paint(Paint.FILTER_BITMAP_FLAG),
+                )
+                pdf.finishPage(page)
+                FileOutputStream(destination.fileDescriptor).use { out -> pdf.writeTo(out) }
+                pdf.close()
+                runCatching { destination.close() }
+                callback?.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+            } catch (e: Throwable) {
+                runCatching { destination.close() }
+                callback?.onWriteFailed(e.message)
+            }
+        }.start()
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HistoryThumb(
@@ -1331,6 +1435,29 @@ private fun HistoryViewer(
                     val photo = photos.getOrNull(pagerState.currentPage)
                     if (photo != null && !HistoryStore.sharePhoto(context, photo)) {
                         Toast.makeText(context, "共有できませんでした", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                size = 38.dp,
+                iconSize = 18.dp,
+                tint = KxText,
+                background = Color(0x4D000000),
+                borderColor = KxStroke,
+            )
+            Spacer(Modifier.width(4.dp))
+            KxIconButton(
+                icon = Icons.Outlined.Print,
+                contentDescription = "印刷",
+                onClick = {
+                    currentPhoto?.let { photo ->
+                        playing = false
+                        scope.launch {
+                            val bitmap = withContext(Dispatchers.IO) { HistoryStore.loadFull(context, photo) }
+                            if (bitmap == null) {
+                                Toast.makeText(context, "印刷できませんでした", Toast.LENGTH_SHORT).show()
+                            } else if (!printHistoryPhoto(context, photo.name, bitmap)) {
+                                Toast.makeText(context, "印刷画面を開けませんでした", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     }
                 },
                 size = 38.dp,
