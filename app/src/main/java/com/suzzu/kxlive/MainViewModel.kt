@@ -105,6 +105,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshDevices()
         _state.update { it.copy(settings = SettingsStore.load(application)) }
         _state.update { it.copy(exposurePresets = ExposurePresetStore.load(application)) }
+        val timer = TimerStore.load(application)
+        _state.update {
+            it.copy(
+                selfTimerSeconds = timer.selfTimerSeconds,
+                intervalSeconds = timer.intervalSeconds,
+                intervalCount = timer.intervalCount,
+            )
+        }
         rememberedCamera = SettingsStore.loadRememberedCamera(application)
         checkForUpdate(userInitiated = false)
         tryAutoConnect()
@@ -852,18 +860,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- タイマー (セルフタイマー / インターバル撮影) ----
 
+    private fun saveTimerSettings() {
+        val s = _state.value
+        TimerStore.save(
+            getApplication(),
+            TimerSettings(
+                selfTimerSeconds = s.selfTimerSeconds,
+                intervalSeconds = s.intervalSeconds,
+                intervalCount = s.intervalCount,
+            ),
+        )
+    }
+
     fun setSelfTimer(seconds: Int) {
         _state.update { it.copy(selfTimerSeconds = seconds.coerceIn(0, 60)) }
+        saveTimerSettings()
     }
 
     fun setIntervalSeconds(seconds: Int) {
         if (_state.value.intervalRunning) return
         _state.update { it.copy(intervalSeconds = seconds.coerceIn(1, 3600)) }
+        saveTimerSettings()
     }
 
     fun setIntervalCount(count: Int) {
         if (_state.value.intervalRunning) return
         _state.update { it.copy(intervalCount = count.coerceIn(1, 999)) }
+        saveTimerSettings()
     }
 
     /** シャッター操作。セルフタイマーのカウントダウン中にもう一度押すとキャンセルする。 */
