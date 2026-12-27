@@ -480,6 +480,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             aperture = info.aperture,
             iso = info.isoValue,
             whiteBalanceMode = info.whiteBalanceMode,
+            whiteBalanceAdjustMg = info.whiteBalanceAdjustMg.takeIf { it in 0..14 } ?: -1,
+            whiteBalanceAdjustBa = info.whiteBalanceAdjustBa.takeIf { it in 0..14 } ?: -1,
             driveMode = info.driveMode,
         )
         if (!preset.hasSettings()) return

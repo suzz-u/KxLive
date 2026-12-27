@@ -16,6 +16,8 @@ data class ExposurePreset(
     val aperture: Rational? = null,
     val iso: Int = 0,
     val whiteBalanceMode: Int = -1,
+    val whiteBalanceAdjustMg: Int = -1,
+    val whiteBalanceAdjustBa: Int = -1,
     val driveMode: Int = -1,
 ) {
     /** チップに出す名前。名前が付いていなければ設定内容の短い説明。 */
@@ -45,6 +47,8 @@ data class ExposurePreset(
             (aperture != null && aperture.nom > 0 && aperture.denom > 0) ||
             iso > 0 ||
             whiteBalanceMode >= 0 ||
+            whiteBalanceAdjustMg in 0..14 ||
+            whiteBalanceAdjustBa in 0..14 ||
             driveMode >= 0
 
     fun sameSettings(other: ExposurePreset): Boolean =
@@ -53,6 +57,8 @@ data class ExposurePreset(
             aperture == other.aperture &&
             iso == other.iso &&
             whiteBalanceMode == other.whiteBalanceMode &&
+            whiteBalanceAdjustMg == other.whiteBalanceAdjustMg &&
+            whiteBalanceAdjustBa == other.whiteBalanceAdjustBa &&
             driveMode == other.driveMode
 
     fun matches(info: CameraInfo): Boolean {
@@ -60,11 +66,15 @@ data class ExposurePreset(
         val a = info.aperture
         val shutterSame = if (shutter == null || s == null) shutter == null && s == null else shutter.approxEquals(s)
         val apertureSame = if (aperture == null || a == null) aperture == null && a == null else aperture.approxEquals(a)
+        val hasAdjust = whiteBalanceAdjustMg in 0..14 || whiteBalanceAdjustBa in 0..14
+        val adjustSame = !hasAdjust ||
+            (whiteBalanceAdjustMg == info.whiteBalanceAdjustMg && whiteBalanceAdjustBa == info.whiteBalanceAdjustBa)
         return exposureMode == info.exposureMode &&
             shutterSame &&
             apertureSame &&
             iso == info.isoValue &&
             whiteBalanceMode == info.whiteBalanceMode &&
+            adjustSame &&
             driveMode == info.driveMode
     }
 }
@@ -98,6 +108,8 @@ object ExposurePresetStore {
                     },
                     iso = f[6].toInt(),
                     whiteBalanceMode = f[7].toInt(),
+                    whiteBalanceAdjustMg = if (f.size >= 11) f[10].toInt() else -1,
+                    whiteBalanceAdjustBa = if (f.size >= 12) f[11].toInt() else -1,
                     driveMode = f[8].toInt(),
                 )
             }.getOrNull()
@@ -117,6 +129,8 @@ object ExposurePresetStore {
                 p.whiteBalanceMode.toString(),
                 p.driveMode.toString(),
                 URLEncoder.encode(p.name, "UTF-8"),
+                p.whiteBalanceAdjustMg.toString(),
+                p.whiteBalanceAdjustBa.toString(),
             ).joinToString(",")
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

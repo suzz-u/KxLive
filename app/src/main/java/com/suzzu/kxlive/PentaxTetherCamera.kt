@@ -103,6 +103,21 @@ class PentaxTetherCamera(
         }
         if (preset.iso > 0) step { cam.setIso(preset.iso, 0, 0) }
         if (preset.whiteBalanceMode >= 0) step { cam.setWhiteBalance(preset.whiteBalanceMode) }
+        val wbAdjustSupported = runCatching { cam.fullStatus() }
+            .getOrNull()
+            ?.let { it.whiteBalanceAdjustMg in 0..14 && it.whiteBalanceAdjustBa in 0..14 }
+            ?: false
+        if (wbAdjustSupported && preset.whiteBalanceMode >= 0 &&
+            preset.whiteBalanceAdjustMg in 0..14 && preset.whiteBalanceAdjustBa in 0..14
+        ) {
+            step {
+                cam.setWhiteBalanceAdjustment(
+                    preset.whiteBalanceMode,
+                    preset.whiteBalanceAdjustMg,
+                    preset.whiteBalanceAdjustBa,
+                )
+            }
+        }
         if (preset.driveMode >= 0) step { cam.setDriveMode(preset.driveMode) }
         val error = firstError
         if (error != null) {
