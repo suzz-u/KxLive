@@ -477,21 +477,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- 露出設定のプリセット ----
 
+    private fun presetFromInfo(info: CameraInfo, id: Long, name: String) = ExposurePreset(
+        id = id,
+        name = name,
+        exposureMode = info.exposureMode,
+        shutter = info.shutter,
+        aperture = info.aperture,
+        iso = info.isoValue,
+        whiteBalanceMode = info.whiteBalanceMode,
+        whiteBalanceAdjustMg = info.whiteBalanceAdjustMg.takeIf { it in 0..14 } ?: -1,
+        whiteBalanceAdjustBa = info.whiteBalanceAdjustBa.takeIf { it in 0..14 } ?: -1,
+        driveMode = info.driveMode,
+    )
+
     /** いまのカメラの露出設定をプリセットとして端末に保存する。 */
     fun saveExposurePreset(name: String) {
         val info = _state.value.cameraInfo ?: return
-        val preset = ExposurePreset(
-            id = System.currentTimeMillis(),
-            name = name.trim(),
-            exposureMode = info.exposureMode,
-            shutter = info.shutter,
-            aperture = info.aperture,
-            iso = info.isoValue,
-            whiteBalanceMode = info.whiteBalanceMode,
-            whiteBalanceAdjustMg = info.whiteBalanceAdjustMg.takeIf { it in 0..14 } ?: -1,
-            whiteBalanceAdjustBa = info.whiteBalanceAdjustBa.takeIf { it in 0..14 } ?: -1,
-            driveMode = info.driveMode,
-        )
+        val preset = presetFromInfo(info, System.currentTimeMillis(), name.trim())
         if (!preset.hasSettings()) return
         val current = _state.value.exposurePresets
         val duplicate = current.firstOrNull { it.sameSettings(preset) }
@@ -503,6 +505,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ExposurePresetStore.save(getApplication(), next)
         _state.update { it.copy(exposurePresets = next) }
         log("露出プリセットを保存しました: ${preset.displayName}")
+    }
+
+    /** いまのカメラの露出設定で、指定したプリセットを上書きする。 */
+    fun overwriteExposurePreset(id: Long) {
+        val info = _state.value.cameraInfo ?: return
+        val current = _state.value.exposurePresets
+        val target = current.firstOrNull { it.id == id } ?: return
+        val updated = presetFromInfo(info, target.id, target.name)
+        if (!updated.hasSettings()) return
+        val next = current.map { if (it.id == id) updated else it }
+        ExposurePresetStore.save(getApplication(), next)
+        _state.update { it.copy(exposurePresets = next) }
+        log("露出プリセットを上書きしました: ${updated.displayName}")
+    }
+
+    /** プリセットの名前を変更する。空にすると設定内容から付けた名前になる。 */
+    fun renameExposurePreset(id: Long, name: String) {
+        val current = _state.value.exposurePresets
+        val target = current.firstOrNull { it.id == id } ?: return
+        val renamed = target.copy(name = name.trim())
+        val next = current.map { if (it.id == id) renamed else it }
+        ExposurePresetStore.save(getApplication(), next)
+        _state.update { it.copy(exposurePresets = next) }
+        log("露出プリセットの名前を変更しました: ${renamed.displayName}")
     }
 
     fun deleteExposurePreset(id: Long) {

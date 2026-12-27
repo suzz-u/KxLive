@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cam Tether - プリセットの操作</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; color: #F4F6F9; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; -webkit-font-smoothing: antialiased; }
+  .bg { position: absolute; inset: 0; background: #0E1015; }
+  .dim { position: absolute; inset: 0; background: rgba(4,6,9,.7); }
+  .center { position: relative; height: 100vh; display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .panel { width: 100%; background: #171B22; border: 1px solid rgba(255,255,255,.08); border-radius: 24px; padding: 8px 0; overflow: hidden; }
+  .head { padding: 10px 20px; }
+  .kicker { font-size: 11px; line-height: 15px; font-weight: 500; color: #9AA3AF; }
+  .name { margin-top: 4px; font-size: 18px; line-height: 24px; font-weight: 600; }
+  .line { height: 1px; background: rgba(255,255,255,.06); }
+  .item { padding: 14px 20px; font-size: 15px; line-height: 20px; font-weight: 500; color: #F4F6F9; }
+  .item.danger { color: #FFB86B; }
+  .row { display: flex; justify-content: flex-end; padding: 4px 12px 0; }
+  .cancel { padding: 8px 10px; font-size: 13px; line-height: 17px; font-weight: 500; color: #9AA3AF; }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="dim"></div>
+  <div class="center">
+    <div class="panel">
+      <div class="head">
+        <div class="kicker">プリセット</div>
+        <div class="name">夕景</div>
+      </div>
+      <div class="line"></div>
+      <div class="item">名前を変更</div>
+      <div class="line"></div>
+      <div class="item">現在の設定で上書き</div>
+      <div class="line"></div>
+      <div class="item danger">削除する</div>
+      <div class="row"><span class="cancel">キャンセル</span></div>
+    </div>
+  </div>
+</body>
+</html>

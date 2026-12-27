@@ -2,6 +2,7 @@ package com.suzzu.kxlive
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,8 +51,10 @@ import androidx.compose.ui.window.Dialog
 fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> Unit) {
     val info = state.cameraInfo ?: return
     val busy = state.exposureApplying || state.capturing || state.downloading
+    var actionTarget by remember { mutableStateOf<ExposurePreset?>(null) }
     var deleteTarget by remember { mutableStateOf<ExposurePreset?>(null) }
     var nameDialog by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<ExposurePreset?>(null) }
     var presetName by remember { mutableStateOf("") }
 
     val shutterOptions = remember(info.maxShutter, info.shutter) {
@@ -121,6 +125,7 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                                 text = "現在の設定を保存",
                                 onClick = {
                                     presetName = ""
+                                    renameTarget = null
                                     nameDialog = true
                                 },
                                 enabled = !busy,
@@ -133,10 +138,10 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                                 info = info,
                                 enabled = !busy,
                                 onApply = { vm.applyExposurePreset(it) },
-                                onLongPress = { deleteTarget = it },
+                                onLongPress = { actionTarget = it },
                             )
                             Text(
-                                "タップで適用・長押しで削除",
+                                "タップで適用・長押しで操作",
                                 color = KxTextFaint,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp,
@@ -244,6 +249,60 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
         }
     }
 
+    val action = actionTarget
+    if (action != null) {
+        Dialog(onDismissRequest = { actionTarget = null }) {
+            KxDialogSurface {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+                        Text(
+                            "プリセット",
+                            color = KxTextDim,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            action.displayName,
+                            color = KxText,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 18.sp,
+                            lineHeight = 24.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    KxHairline()
+                    PresetActionRow("名前を変更") {
+                        actionTarget = null
+                        presetName = action.name
+                        renameTarget = action
+                        nameDialog = true
+                    }
+                    KxHairline()
+                    PresetActionRow("現在の設定で上書き") {
+                        actionTarget = null
+                        vm.overwriteExposurePreset(action.id)
+                    }
+                    KxHairline()
+                    PresetActionRow("削除する", color = KxAmber) {
+                        actionTarget = null
+                        deleteTarget = action
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    KxTextButton(
+                        text = "キャンセル",
+                        onClick = { actionTarget = null },
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .padding(end = 12.dp),
+                    )
+                }
+            }
+        }
+    }
+
     val target = deleteTarget
     if (target != null) {
         Dialog(onDismissRequest = { deleteTarget = null }) {
@@ -285,11 +344,12 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
     }
 
     if (nameDialog) {
+        val renaming = renameTarget
         Dialog(onDismissRequest = { nameDialog = false }) {
             KxDialogSurface {
                 Column(Modifier.padding(20.dp)) {
                     Text(
-                        "プリセットの名前",
+                        if (renaming != null) "プリセットの名前を変更" else "プリセットの名前",
                         color = KxText,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 18.sp,
@@ -334,9 +394,13 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                         )
                         Spacer(Modifier.width(4.dp))
                         KxPrimaryButton(
-                            text = "保存する",
+                            text = if (renaming != null) "変更する" else "保存する",
                             onClick = {
-                                vm.saveExposurePreset(presetName)
+                                if (renaming != null) {
+                                    vm.renameExposurePreset(renaming.id, presetName)
+                                } else {
+                                    vm.saveExposurePreset(presetName)
+                                }
                                 nameDialog = false
                             },
                         )
@@ -376,7 +440,7 @@ private fun PresetRow(
                     .combinedClickable(
                         enabled = enabled,
                         role = Role.Button,
-                        onLongClickLabel = "プリセットを削除",
+                        onLongClickLabel = "プリセットを操作",
                         onLongClick = { onLongPress(preset) },
                         onClick = { onApply(preset) },
                     )
@@ -397,6 +461,25 @@ private fun PresetRow(
             }
         }
     }
+}
+
+@Composable
+private fun PresetActionRow(
+    label: String,
+    color: Color = KxText,
+    onClick: () -> Unit,
+) {
+    Text(
+        label,
+        color = color,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+    )
 }
 
 @Composable
