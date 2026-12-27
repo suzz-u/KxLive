@@ -1061,7 +1061,7 @@ private fun HistoryPhotoDetailsDialog(context: Context, photo: HistoryPhoto, onD
 }
 
 /** Android の印刷画面を開いて写真を印刷する。開けなかったら false。 */
-private fun printHistoryPhoto(context: Context, name: String, bitmap: Bitmap): Boolean = runCatching {
+internal fun printPhoto(context: Context, name: String, bitmap: Bitmap): Boolean = runCatching {
     val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
         ?: throw IllegalStateException("印刷サービスがありません")
     val landscape = bitmap.width > bitmap.height
@@ -1455,7 +1455,7 @@ private fun HistoryViewer(
                             val bitmap = withContext(Dispatchers.IO) { HistoryStore.loadFull(context, photo) }
                             if (bitmap == null) {
                                 Toast.makeText(context, "印刷できませんでした", Toast.LENGTH_SHORT).show()
-                            } else if (!printHistoryPhoto(context, photo.name, bitmap)) {
+                            } else if (!printPhoto(context, photo.name, bitmap)) {
                                 Toast.makeText(context, "印刷画面を開けませんでした", Toast.LENGTH_SHORT).show()
                             }
                         }

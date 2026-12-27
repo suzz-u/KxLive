@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.media.MediaActionSound
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -57,6 +58,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
@@ -562,6 +564,16 @@ fun MonitorScreen(
                     onShowDetails = {
                         menuOpen = false
                         if (image != null && !image.isPreview) showDetails = true
+                    },
+                    onPrint = {
+                        menuOpen = false
+                        val target = image
+                        if (target != null && !target.isPreview) {
+                            val name = target.savedName ?: "kxlive_photo.jpg"
+                            if (!printPhoto(context, name, target.bitmap)) {
+                                Toast.makeText(context, "印刷画面を開けませんでした", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     },
                     onShowHistory = { menuOpen = false; onShowHistory() },
                     onOpenImport = { menuOpen = false; onShowImport() },
@@ -1278,6 +1290,7 @@ private fun MonitorMenu(
     onOpenTimer: () -> Unit,
     onOpenExposure: () -> Unit,
     onShowDetails: () -> Unit,
+    onPrint: () -> Unit,
     onShowHistory: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -1312,6 +1325,12 @@ private fun MonitorMenu(
             label = "写真の詳細",
             enabled = hasImage,
             onClick = onShowDetails,
+        )
+        MonitorMenuItem(
+            icon = Icons.Outlined.Print,
+            label = "印刷する",
+            enabled = hasImage,
+            onClick = onPrint,
         )
         MonitorMenuItem(
             icon = Icons.Outlined.PhotoLibrary,
