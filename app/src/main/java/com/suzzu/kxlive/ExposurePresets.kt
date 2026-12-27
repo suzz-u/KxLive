@@ -1,6 +1,8 @@
 package com.suzzu.kxlive
 
 import android.content.Context
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 /**
  * 露出設定 (露出モード・シャッタースピード・絞り・ISO・ホワイトバランス・ドライブモード) の
@@ -8,6 +10,7 @@ import android.content.Context
  */
 data class ExposurePreset(
     val id: Long,
+    val name: String = "",
     val exposureMode: Int = -1,
     val shutter: Rational? = null,
     val aperture: Rational? = null,
@@ -15,6 +18,10 @@ data class ExposurePreset(
     val whiteBalanceMode: Int = -1,
     val driveMode: Int = -1,
 ) {
+    /** チップに出す名前。名前が付いていなければ設定内容の短い説明。 */
+    val displayName: String
+        get() = name.trim().ifEmpty { summary }
+
     /** チップに出す短い説明。 */
     val summary: String
         get() {
@@ -74,8 +81,14 @@ object ExposurePresetStore {
             runCatching {
                 val f = line.split(',')
                 if (f.size < 9) return@runCatching null
+                val name = if (f.size >= 10) {
+                    runCatching { URLDecoder.decode(f[9], "UTF-8") }.getOrDefault("")
+                } else {
+                    ""
+                }
                 ExposurePreset(
                     id = f[0].toLong(),
+                    name = name,
                     exposureMode = f[1].toInt(),
                     shutter = f[2].toInt().takeIf { it > 0 }?.let { nom ->
                         f[3].toInt().takeIf { it > 0 }?.let { denom -> Rational(nom, denom) }
@@ -103,6 +116,7 @@ object ExposurePresetStore {
                 p.iso.toString(),
                 p.whiteBalanceMode.toString(),
                 p.driveMode.toString(),
+                URLEncoder.encode(p.name, "UTF-8"),
             ).joinToString(",")
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

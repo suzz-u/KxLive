@@ -20,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,6 +50,8 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
     val info = state.cameraInfo ?: return
     val busy = state.exposureApplying || state.capturing || state.downloading
     var deleteTarget by remember { mutableStateOf<ExposurePreset?>(null) }
+    var nameDialog by remember { mutableStateOf(false) }
+    var presetName by remember { mutableStateOf("") }
 
     val shutterOptions = remember(info.maxShutter, info.shutter) {
         val list = ExposureSettings.shutterSpeeds(info.maxShutter).toMutableList()
@@ -113,7 +118,10 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                             }
                             KxTextButton(
                                 text = "現在の設定を保存",
-                                onClick = { vm.saveExposurePreset() },
+                                onClick = {
+                                    presetName = ""
+                                    nameDialog = true
+                                },
                                 enabled = !busy,
                                 color = KxAccent,
                             )
@@ -215,7 +223,7 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        target.summary,
+                        target.displayName,
                         color = KxTextDim,
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
@@ -233,6 +241,68 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                             onClick = {
                                 vm.deleteExposurePreset(target.id)
                                 deleteTarget = null
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (nameDialog) {
+        Dialog(onDismissRequest = { nameDialog = false }) {
+            KxDialogSurface {
+                Column(Modifier.padding(20.dp)) {
+                    Text(
+                        "プリセットの名前",
+                        color = KxText,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "空のままにすると、設定内容から名前を付けます",
+                        color = KxTextDim,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    OutlinedTextField(
+                        value = presetName,
+                        onValueChange = { if (it.length <= 24) presetName = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = {
+                            Text("例: 夕景", color = KxTextFaint, fontSize = 14.sp)
+                        },
+                        textStyle = TextStyle(color = KxText, fontSize = 14.sp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = KxText,
+                            unfocusedTextColor = KxText,
+                            cursorColor = KxAccent,
+                            focusedBorderColor = KxAccent,
+                            unfocusedBorderColor = KxStrokeStrong,
+                            focusedContainerColor = KxSurface,
+                            unfocusedContainerColor = KxSurface,
+                            focusedPlaceholderColor = KxTextFaint,
+                            unfocusedPlaceholderColor = KxTextFaint,
+                        ),
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.weight(1f))
+                        KxTextButton(
+                            text = "キャンセル",
+                            onClick = { nameDialog = false },
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        KxPrimaryButton(
+                            text = "保存する",
+                            onClick = {
+                                vm.saveExposurePreset(presetName)
+                                nameDialog = false
                             },
                         )
                     }
@@ -278,7 +348,7 @@ private fun PresetRow(
                     .padding(horizontal = 13.dp, vertical = 9.dp),
             ) {
                 Text(
-                    preset.summary,
+                    preset.displayName,
                     color = when {
                         selected -> KxAccentInk
                         enabled -> Color(0xFFDEE3EA)

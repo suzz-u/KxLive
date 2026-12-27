@@ -462,10 +462,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ---- 露出設定のプリセット ----
 
     /** いまのカメラの露出設定をプリセットとして端末に保存する。 */
-    fun saveExposurePreset() {
+    fun saveExposurePreset(name: String) {
         val info = _state.value.cameraInfo ?: return
         val preset = ExposurePreset(
             id = System.currentTimeMillis(),
+            name = name.trim(),
             exposureMode = info.exposureMode,
             shutter = info.shutter,
             aperture = info.aperture,
@@ -483,7 +484,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         ExposurePresetStore.save(getApplication(), next)
         _state.update { it.copy(exposurePresets = next) }
-        log("露出プリセットを保存しました: ${preset.summary}")
+        log("露出プリセットを保存しました: ${preset.displayName}")
     }
 
     fun deleteExposurePreset(id: Long) {
@@ -494,7 +495,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun applyExposurePreset(preset: ExposurePreset) =
-        applyExposure("プリセット ${preset.summary}") { it.applyPreset(preset) }
+        applyExposure("プリセット ${preset.displayName}") { it.applyPreset(preset) }
 
     private fun applyExposure(description: String, block: (ExposureControl) -> CameraInfo?) {
         val s = _state.value
