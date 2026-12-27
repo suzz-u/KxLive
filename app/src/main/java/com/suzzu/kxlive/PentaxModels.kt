@@ -171,6 +171,8 @@ object PentaxModels {
             battery3 = b.battery3,
             battery4 = b.battery4,
             whiteBalanceMode = b.whiteBalanceMode,
+            whiteBalanceAdjustMg = b.whiteBalanceAdjustMg,
+            whiteBalanceAdjustBa = b.whiteBalanceAdjustBa,
             flashMode = b.flashMode,
             maxShutter = b.maxShutter,
             lensMinAperture = b.lensMinAperture,
@@ -202,6 +204,8 @@ object PentaxModels {
         var battery3 = 0
         var battery4 = 0
         var whiteBalanceMode = -1
+        var whiteBalanceAdjustMg = -1
+        var whiteBalanceAdjustBa = -1
         var flashMode = 0
         var maxShutter = Rational(0, 0)
         var lensMinAperture = Rational(0, 0)
@@ -221,6 +225,9 @@ object PentaxModels {
             autoIsoMin = u32(b, 0x6C + shift, le)
             autoIsoMax = u32(b, 0x70 + shift, le)
             whiteBalanceMode = u32(b, 0x74 + shift, le)
+            // 0: M7 / B7, 7: 0, 14: G7 / A7
+            whiteBalanceAdjustMg = u32(b, 0x78 + shift, le)
+            whiteBalanceAdjustBa = u32(b, 0x7C + shift, le)
             imageFormat = u32(b, 0x80 + shift, le)
             jpegResolution = u32(b, 0x84 + shift, le)
             jpegQualityHw = u32(b, 0x88 + shift, le)

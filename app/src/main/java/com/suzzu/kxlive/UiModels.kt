@@ -76,6 +76,8 @@ data class CameraInfo(
     val aperture: Rational? = null,
     val isoValue: Int = 0,
     val whiteBalanceMode: Int = -1,
+    val whiteBalanceAdjustMg: Int = -1,
+    val whiteBalanceAdjustBa: Int = -1,
     val driveMode: Int = -1,
     val lensMinAperture: Rational? = null,
     val lensMaxAperture: Rational? = null,

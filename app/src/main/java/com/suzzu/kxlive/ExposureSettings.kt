@@ -50,6 +50,23 @@ object ExposureSettings {
         DriveModeOption("リモート3秒", 5),
     )
 
+    // ホワイトバランスの色味の微調整 (0: M7/B7, 7: 0, 14: G7/A7)。
+    // スライダーは左がグリーン / ブルー、右がマゼンタ / アンバーになる順に並べる。
+    val whiteBalanceAdjustMgLabels: List<String> = (14 downTo 0).map { mgAdjustLabel(it) }
+    val whiteBalanceAdjustBaLabels: List<String> = (0..14).map { baAdjustLabel(it) }
+
+    fun mgAdjustLabel(value: Int): String = when {
+        value < 7 -> "M${7 - value}"
+        value > 7 -> "G${value - 7}"
+        else -> "0"
+    }
+
+    fun baAdjustLabel(value: Int): String = when {
+        value < 7 -> "B${7 - value}"
+        value > 7 -> "A${value - 7}"
+        else -> "0"
+    }
+
     val isoValues = listOf(
         100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200,
         4000, 5000, 6400, 8000, 10000, 12800,

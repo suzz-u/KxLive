@@ -49,6 +49,8 @@ data class PentaxStatus(
     val battery3: Int,
     val battery4: Int,
     val whiteBalanceMode: Int,
+    val whiteBalanceAdjustMg: Int = -1,
+    val whiteBalanceAdjustBa: Int = -1,
     val flashMode: Int,
     val maxShutter: Rational = Rational(0, 0),
     val lensMinAperture: Rational = Rational(0, 0),
@@ -90,6 +92,7 @@ class PentaxCamera(
         // 0x18 コマンドのサブコマンド (pkTriggerCord の x18_subcommands_t)
         private const val X18_EXPOSURE_MODE = 0x01
         private const val X18_WHITE_BALANCE = 0x10
+        private const val X18_WHITE_BALANCE_ADJ = 0x11
         private const val X18_ISO = 0x15
         private const val X18_SHUTTER = 0x16
         private const val X18_APERTURE = 0x17
@@ -241,6 +244,13 @@ class PentaxCamera(
     fun setWhiteBalance(mode: Int) {
         if (mode < 0) throw PentaxException("ホワイトバランスの値が不正です")
         commandX18(true, X18_WHITE_BALANCE, mode)
+    }
+
+    /** pkTriggerCord の pslr_set_white_balance_adjustment と同じ (0: M7/B7, 7: 0, 14: G7/A7)。 */
+    fun setWhiteBalanceAdjustment(wbMode: Int, mg: Int, ba: Int) {
+        if (wbMode < 0) throw PentaxException("ホワイトバランスの値が不正です")
+        if (mg !in 0..14 || ba !in 0..14) throw PentaxException("色味の調整値が不正です")
+        commandX18(true, X18_WHITE_BALANCE_ADJ, wbMode, mg, ba)
     }
 
     /** pkTriggerCord の pslr_set_drive_mode と同じ。 */

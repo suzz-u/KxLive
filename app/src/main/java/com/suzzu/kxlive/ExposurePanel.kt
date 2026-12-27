@@ -88,6 +88,7 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
     val modeSelected = ExposureSettings.exposureModes.indexOfFirst { it.gui == info.exposureMode }
     val wbSelected = ExposureSettings.whiteBalanceModes.indexOfFirst { it.mode == info.whiteBalanceMode }
     val driveSelected = ExposureSettings.driveModes.indexOfFirst { it.value == info.driveMode }
+    val wbAdjustSupported = info.whiteBalanceAdjustMg in 0..14 && info.whiteBalanceAdjustBa in 0..14
 
     Dialog(onDismissRequest = { if (!state.exposureApplying) onDismiss() }) {
         KxDialogSurface {
@@ -187,6 +188,40 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                             enabled = !busy,
                             onSelect = { index -> vm.setWhiteBalance(ExposureSettings.whiteBalanceModes[index]) },
                         )
+                        if (wbAdjustSupported) {
+                            Text(
+                                "色味（グリーン ↔ マゼンタ）",
+                                color = KxTextDim,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                modifier = Modifier.padding(top = 12.dp),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            KxOptionRow(
+                                labels = ExposureSettings.whiteBalanceAdjustMgLabels,
+                                selectedIndex = 14 - info.whiteBalanceAdjustMg,
+                                enabled = !busy,
+                                onSelect = { index ->
+                                    vm.setWhiteBalanceAdjustment(14 - index, info.whiteBalanceAdjustBa)
+                                },
+                            )
+                            Text(
+                                "色味（ブルー ↔ アンバー）",
+                                color = KxTextDim,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                modifier = Modifier.padding(top = 12.dp),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            KxOptionRow(
+                                labels = ExposureSettings.whiteBalanceAdjustBaLabels,
+                                selectedIndex = info.whiteBalanceAdjustBa,
+                                enabled = !busy,
+                                onSelect = { index ->
+                                    vm.setWhiteBalanceAdjustment(info.whiteBalanceAdjustMg, index)
+                                },
+                            )
+                        }
                     }
                     KxHairline(Modifier.padding(top = 16.dp))
                     SettingSection("ドライブモード", top = 16.dp) {

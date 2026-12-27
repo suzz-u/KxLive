@@ -456,6 +456,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setWhiteBalance(option: WhiteBalanceOption) =
         applyExposure("ホワイトバランス ${option.label}") { it.applyWhiteBalance(option) }
 
+    /** ホワイトバランスの色味 (mg / ba は 0〜14、7 が無調整) を調整する。 */
+    fun setWhiteBalanceAdjustment(mg: Int, ba: Int) {
+        val wb = _state.value.cameraInfo?.whiteBalanceMode ?: return
+        if (wb < 0) return
+        val label = "${ExposureSettings.mgAdjustLabel(mg)} / ${ExposureSettings.baAdjustLabel(ba)}"
+        applyExposure("ホワイトバランスの色味 $label") { it.applyWhiteBalanceAdjustment(wb, mg, ba) }
+    }
+
     fun setDriveMode(option: DriveModeOption) =
         applyExposure("ドライブモード ${option.label}") { it.applyDriveMode(option) }
 

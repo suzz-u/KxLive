@@ -29,6 +29,8 @@ interface ExposureControl {
     fun applyAperture(aperture: Rational): CameraInfo?
     fun applyIso(iso: Int, autoMin: Int, autoMax: Int): CameraInfo?
     fun applyWhiteBalance(wb: WhiteBalanceOption): CameraInfo?
+    /** ホワイトバランスの色味 (グリーン〜マゼンタ / ブルー〜アンバー、0〜14・7 が無調整) を調整する。 */
+    fun applyWhiteBalanceAdjustment(wbMode: Int, mg: Int, ba: Int): CameraInfo?
     /** ドライブモード (単写 / 連写 / セルフタイマー / リモート) を切り替える。 */
     fun applyDriveMode(mode: DriveModeOption): CameraInfo?
     /** 保存しておいた露出設定のプリセットをまとめて反映する。 */

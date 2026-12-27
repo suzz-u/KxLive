@@ -73,6 +73,11 @@ class PentaxTetherCamera(
         return refreshInfo()
     }
 
+    override fun applyWhiteBalanceAdjustment(wbMode: Int, mg: Int, ba: Int): CameraInfo? {
+        cam.setWhiteBalanceAdjustment(wbMode, mg, ba)
+        return refreshInfo()
+    }
+
     override fun applyDriveMode(mode: DriveModeOption): CameraInfo? {
         cam.setDriveMode(mode.value)
         return refreshInfo()
@@ -322,6 +327,8 @@ class PentaxTetherCamera(
             aperture = aperture.takeIf { it.nom > 0 && it.denom > 0 },
             isoValue = iso,
             whiteBalanceMode = st.whiteBalanceMode,
+            whiteBalanceAdjustMg = if (st.whiteBalanceAdjustMg in 0..14) st.whiteBalanceAdjustMg else -1,
+            whiteBalanceAdjustBa = if (st.whiteBalanceAdjustBa in 0..14) st.whiteBalanceAdjustBa else -1,
             driveMode = st.driveMode,
             lensMinAperture = st.lensMinAperture.takeIf { it.nom > 0 && it.denom > 0 },
             lensMaxAperture = st.lensMaxAperture.takeIf { it.nom > 0 && it.denom > 0 },
