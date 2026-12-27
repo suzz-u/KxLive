@@ -3,6 +3,7 @@ package com.suzzu.kxlive
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.Bitmap
 import android.media.MediaActionSound
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
@@ -44,6 +45,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.Description
@@ -77,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -107,10 +110,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 @Composable
 fun MonitorScreen(
@@ -146,6 +153,8 @@ fun MonitorScreen(
     var showDetails by remember { mutableStateOf(false) }
     var showExposurePanel by remember { mutableStateOf(false) }
     var showTimerDialog by remember { mutableStateOf(false) }
+    var showHistogram by rememberSaveable { mutableStateOf(false) }
+    var histogram by remember { mutableStateOf<FloatArray?>(null) }
 
     val image = state.image
     val currentImage by rememberUpdatedState(image)
@@ -172,6 +181,17 @@ fun MonitorScreen(
         } else {
             showReturnHint = false
         }
+    }
+
+    // 表示中の写真の明るさの分布 (ヒストグラム)。新しい写真が届いたら作り直す。
+    LaunchedEffect(image?.id, showHistogram) {
+        val target = image
+        if (!showHistogram || target == null) {
+            histogram = null
+            return@LaunchedEffect
+        }
+        histogram = null
+        histogram = withContext(Dispatchers.Default) { computeLuminanceHistogram(target.bitmap) }
     }
 
     val shutterSound = remember { MediaActionSound() }
@@ -507,6 +527,17 @@ fun MonitorScreen(
                 }
             }
 
+            // ---- ヒストグラム ----
+            val hist = histogram
+            if (showHistogram && image != null && hist != null) {
+                LuminanceHistogram(
+                    bins = hist,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 12.dp),
+                )
+            }
+
             // ---- メニュー ----
             if (menuOpen) {
                 Box(
@@ -522,6 +553,7 @@ fun MonitorScreen(
                     state = state,
                     hasImage = image != null && !image.isPreview,
                     gridOn = state.settings.gridMode != GridMode.NONE,
+                    histogramOn = showHistogram,
                     onOpenTimer = { menuOpen = false; showTimerDialog = true },
                     onOpenExposure = {
                         menuOpen = false
@@ -539,6 +571,10 @@ fun MonitorScreen(
                         vm.updateSettings { s ->
                             s.copy(gridMode = if (s.gridMode == GridMode.NONE) GridMode.THIRDS else GridMode.NONE)
                         }
+                    },
+                    onToggleHistogram = {
+                        menuOpen = false
+                        showHistogram = !showHistogram
                     },
                     onShowLogs = { menuOpen = false; onShowLogs() },
                     onUpdate = {
@@ -1171,6 +1207,66 @@ private fun IntervalStatusPill(state: UiState, onStop: () -> Unit) {
     }
 }
 
+// ---- ヒストグラム ----
+
+private const val HISTOGRAM_BINS = 64
+
+/** 表示中の写真の輝度 (0〜255) の分布を 64 段にまとめ、最大値 1.0 に正規化して返す。 */
+private fun computeLuminanceHistogram(bitmap: Bitmap): FloatArray {
+    val bins = IntArray(HISTOGRAM_BINS)
+    val w = bitmap.width
+    val h = bitmap.height
+    if (w <= 0 || h <= 0) return FloatArray(HISTOGRAM_BINS)
+    // 大きな写真でもすぐ終わるよう、画素を間引いて集計する
+    val step = max(1, sqrt(w.toDouble() * h.toDouble() / 20000.0).toInt())
+    var y = step / 2
+    while (y < h) {
+        var x = step / 2
+        while (x < w) {
+            val p = bitmap.getPixel(x, y)
+            val r = (p shr 16) and 0xFF
+            val g = (p shr 8) and 0xFF
+            val b = p and 0xFF
+            val lum = (r * 77 + g * 150 + b * 29) shr 8
+            bins[(lum * HISTOGRAM_BINS / 256).coerceIn(0, HISTOGRAM_BINS - 1)]++
+            x += step
+        }
+        y += step
+    }
+    val peak = bins.maxOrNull() ?: 0
+    if (peak <= 0) return FloatArray(HISTOGRAM_BINS)
+    // 暗部・明部に偏った写真でも分布がつぶれないよう、平方根で圧縮する
+    return FloatArray(HISTOGRAM_BINS) { i -> sqrt(bins[i].toFloat() / peak.toFloat()) }
+}
+
+@Composable
+private fun LuminanceHistogram(bins: FloatArray, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(Color(0xCC0A0C10))
+            .border(1.dp, KxStroke, shape)
+            .padding(8.dp),
+    ) {
+        Canvas(Modifier.width(112.dp).height(44.dp)) {
+            if (bins.isEmpty()) return@Canvas
+            val barWidth = size.width / bins.size
+            val gap = if (barWidth > 2.4f) 1f else 0f
+            for (i in bins.indices) {
+                val v = bins[i].coerceIn(0f, 1f)
+                if (v <= 0f) continue
+                val barHeight = (size.height * v).coerceAtLeast(1.5f)
+                drawRect(
+                    color = Color(0xD9F4F6F9),
+                    topLeft = Offset(i * barWidth, size.height - barHeight),
+                    size = Size((barWidth - gap).coerceAtLeast(1f), barHeight),
+                )
+            }
+        }
+    }
+}
+
 // ---- メニュー ----
 
 @Composable
@@ -1178,6 +1274,7 @@ private fun MonitorMenu(
     state: UiState,
     hasImage: Boolean,
     gridOn: Boolean,
+    histogramOn: Boolean,
     onOpenTimer: () -> Unit,
     onOpenExposure: () -> Unit,
     onShowDetails: () -> Unit,
@@ -1185,6 +1282,7 @@ private fun MonitorMenu(
     onOpenImport: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleGrid: () -> Unit,
+    onToggleHistogram: () -> Unit,
     onShowLogs: () -> Unit,
     onUpdate: () -> Unit,
     onDisconnect: () -> Unit,
@@ -1232,6 +1330,11 @@ private fun MonitorMenu(
             icon = if (gridOn) Icons.Outlined.GridOff else Icons.Outlined.GridOn,
             label = if (gridOn) "グリッドを隠す" else "グリッドを表示",
             onClick = onToggleGrid,
+        )
+        MonitorMenuItem(
+            icon = Icons.Outlined.BarChart,
+            label = if (histogramOn) "ヒストグラムを隠す" else "ヒストグラムを表示",
+            onClick = onToggleHistogram,
         )
         MonitorMenuItem(Icons.Outlined.Description, "ログを表示", onClick = onShowLogs)
         MonitorMenuItem(Icons.Outlined.Settings, "表示設定", onClick = onOpenSettings)
