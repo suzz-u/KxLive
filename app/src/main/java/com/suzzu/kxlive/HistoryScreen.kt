@@ -1081,6 +1081,7 @@ private fun printHistoryPhoto(context: Context, name: String, bitmap: Bitmap): B
         PhotoPrintAdapter(name, bitmap, pageWidth, pageHeight),
         attributes,
     )
+    true
 }.getOrDefault(false)
 
 /** 1 ページの PDF に写真を収めて印刷するアダプター。 */
