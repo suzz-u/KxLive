@@ -39,7 +39,6 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -68,6 +67,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -331,10 +331,11 @@ private object FavoriteStore {
     }
 }
 
-/** 撮影履歴の並び順を端末に保存する。 */
-private object HistorySortStore {
+/** 撮影履歴の並び順とサムネイルの列数を端末に保存する。 */
+private object HistoryViewStore {
     private const val PREFS_NAME = "kx_history_view"
     private const val KEY_ASCENDING = "sort_ascending"
+    private const val KEY_COLUMNS = "grid_columns"
 
     fun load(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -344,6 +345,18 @@ private object HistorySortStore {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_ASCENDING, ascending)
+            .apply()
+    }
+
+    fun loadColumns(context: Context): Int =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_COLUMNS, 3)
+            .coerceIn(2, 3)
+
+    fun saveColumns(context: Context, columns: Int) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_COLUMNS, columns.coerceIn(2, 3))
             .apply()
     }
 }
@@ -357,6 +370,7 @@ fun HistoryScreen(onClose: () -> Unit) {
     var favorites by remember { mutableStateOf<Set<String>>(emptySet()) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var sortAscending by remember { mutableStateOf(false) }
+    var gridColumns by remember { mutableIntStateOf(3) }
     var reloadToken by remember { mutableIntStateOf(0) }
 
     fun updateFavorite(photo: HistoryPhoto, favorite: Boolean) {
@@ -370,7 +384,15 @@ fun HistoryScreen(onClose: () -> Unit) {
     fun updateSort(ascending: Boolean) {
         if (sortAscending != ascending) {
             sortAscending = ascending
-            HistorySortStore.save(context, ascending)
+            HistoryViewStore.save(context, ascending)
+        }
+    }
+
+    fun updateColumns(columns: Int) {
+        val next = columns.coerceIn(2, 3)
+        if (gridColumns != next) {
+            gridColumns = next
+            HistoryViewStore.saveColumns(context, next)
         }
     }
 
@@ -378,7 +400,8 @@ fun HistoryScreen(onClose: () -> Unit) {
         photos = null
         error = null
         favorites = withContext(Dispatchers.IO) { FavoriteStore.load(context) }
-        sortAscending = withContext(Dispatchers.IO) { HistorySortStore.load(context) }
+        sortAscending = withContext(Dispatchers.IO) { HistoryViewStore.load(context) }
+        gridColumns = withContext(Dispatchers.IO) { HistoryViewStore.loadColumns(context) }
         withContext(Dispatchers.IO) { runCatching { HistoryStore.loadPhotos(context) } }
             .onSuccess { photos = it }
             .onFailure {
@@ -429,6 +452,8 @@ fun HistoryScreen(onClose: () -> Unit) {
             onChangeFavoritesOnly = { favoritesOnly = it },
             sortAscending = sortAscending,
             onChangeSortAscending = { updateSort(it) },
+            columns = gridColumns,
+            onChangeColumns = { updateColumns(it) },
             onOpen = { photo ->
                 val target = viewerPhotos?.indexOfFirst { it.key == photo.key } ?: -1
                 if (target >= 0) viewerIndex = target
@@ -555,6 +580,8 @@ private fun HistoryGrid(
     onChangeFavoritesOnly: (Boolean) -> Unit,
     sortAscending: Boolean,
     onChangeSortAscending: (Boolean) -> Unit,
+    columns: Int,
+    onChangeColumns: (Int) -> Unit,
     onOpen: (HistoryPhoto) -> Unit,
     onPhotosDeleted: (List<HistoryPhoto>) -> Unit,
     onClose: () -> Unit,
@@ -666,6 +693,40 @@ private fun HistoryGrid(
                         style = KxNumberStyle,
                         modifier = Modifier.padding(end = 6.dp),
                     )
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF222730))
+                            .clickable(role = Role.Button) {
+                                onChangeColumns(if (columns == 3) 2 else 3)
+                            }
+                            .semantics {
+                                contentDescription = if (columns == 2) {
+                                    "2列で表示中。タップで3列"
+                                } else {
+                                    "3列で表示中。タップで2列"
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.GridOn,
+                            contentDescription = null,
+                            tint = KxTextDim,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            "${columns}列",
+                            color = KxText,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
                 }
                 KxIconButton(
                     icon = Icons.Outlined.Refresh,
@@ -740,6 +801,7 @@ private fun HistoryGrid(
             visible.isNullOrEmpty() -> EmptyHistory(error = null, favoritesOnly = true)
             else -> HistoryDayList(
                 groups = groups,
+                columns = columns,
                 selected = selected,
                 onPhotoClick = { photo ->
                     if (selecting) {
@@ -837,43 +899,41 @@ private fun HistoryGrid(
 @Composable
 private fun HistoryDayList(
     groups: List<HistoryDayGroup>,
+    columns: Int,
     selected: Set<String>,
     onPhotoClick: (HistoryPhoto) -> Unit,
     onPhotoLongClick: (HistoryPhoto) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val spacing = 6.dp
-        val columns = ((maxWidth - 24.dp + spacing) / (104.dp + spacing)).toInt().coerceAtLeast(1)
-        LazyColumn(
-            contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            groups.forEach { group ->
-                stickyHeader(key = "header:${group.date}") {
-                    DayHeader(label = group.label, count = group.photos.size)
-                }
-                val rows = group.photos.chunked(columns)
-                itemsIndexed(
-                    rows,
-                    key = { rowIndex, _ -> "row:${group.date}:$rowIndex" },
-                ) { _, row ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(spacing),
-                    ) {
-                        row.forEach { photo ->
-                            HistoryThumb(
-                                photo = photo,
-                                selected = photo.key in selected,
-                                onClick = { onPhotoClick(photo) },
-                                onLongClick = { onPhotoLongClick(photo) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(columns - row.size) {
-                            Spacer(Modifier.weight(1f))
-                        }
+    val spacing = 6.dp
+    LazyColumn(
+        contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        groups.forEach { group ->
+            stickyHeader(key = "header:${group.date}") {
+                DayHeader(label = group.label, count = group.photos.size)
+            }
+            val rows = group.photos.chunked(columns)
+            itemsIndexed(
+                rows,
+                key = { rowIndex, _ -> "row:${group.date}:$rowIndex" },
+            ) { _, row ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                ) {
+                    row.forEach { photo ->
+                        HistoryThumb(
+                            photo = photo,
+                            selected = photo.key in selected,
+                            onClick = { onPhotoClick(photo) },
+                            onLongClick = { onPhotoLongClick(photo) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(columns - row.size) {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
             }
