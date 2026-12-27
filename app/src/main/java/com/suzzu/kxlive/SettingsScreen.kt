@@ -137,6 +137,13 @@ fun DisplaySettingsScreen(state: UiState, vm: MainViewModel, onClose: () -> Unit
                             onCheckedChange = { v -> vm.updateSettings { it.copy(keepScreenOn = v) } },
                         )
                     }
+                    KxHairline()
+                    ToggleRow(
+                        title = "ヒストグラムを表示",
+                        desc = "モニター画面を開いたときから明るさの分布を表示します",
+                        checked = settings.showHistogram,
+                        onCheckedChange = { v -> vm.updateSettings { it.copy(showHistogram = v) } },
+                    )
                 }
             }
 

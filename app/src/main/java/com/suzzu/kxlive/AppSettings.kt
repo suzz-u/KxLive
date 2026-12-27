@@ -15,6 +15,7 @@ data class AppSettings(
     val shutterSound: Boolean = true,
     val vibration: Boolean = true,
     val autoConnect: Boolean = true,
+    val showHistogram: Boolean = false,
 )
 
 data class RememberedCamera(val vendorId: Int, val productId: Int)
@@ -28,6 +29,7 @@ object SettingsStore {
     private const val KEY_SHUTTER_SOUND = "shutter_sound"
     private const val KEY_VIBRATION = "vibration"
     private const val KEY_AUTO_CONNECT = "auto_connect"
+    private const val KEY_SHOW_HISTOGRAM = "show_histogram"
     private const val KEY_LAST_VENDOR_ID = "last_vendor_id"
     private const val KEY_LAST_PRODUCT_ID = "last_product_id"
 
@@ -43,6 +45,7 @@ object SettingsStore {
             shutterSound = p.getBoolean(KEY_SHUTTER_SOUND, true),
             vibration = p.getBoolean(KEY_VIBRATION, true),
             autoConnect = p.getBoolean(KEY_AUTO_CONNECT, true),
+            showHistogram = p.getBoolean(KEY_SHOW_HISTOGRAM, false),
         )
     }
 
@@ -55,6 +58,7 @@ object SettingsStore {
             .putBoolean(KEY_SHUTTER_SOUND, settings.shutterSound)
             .putBoolean(KEY_VIBRATION, settings.vibration)
             .putBoolean(KEY_AUTO_CONNECT, settings.autoConnect)
+            .putBoolean(KEY_SHOW_HISTOGRAM, settings.showHistogram)
             .apply()
     }
 

@@ -155,7 +155,7 @@ fun MonitorScreen(
     var showDetails by remember { mutableStateOf(false) }
     var showExposurePanel by remember { mutableStateOf(false) }
     var showTimerDialog by remember { mutableStateOf(false) }
-    var showHistogram by rememberSaveable { mutableStateOf(false) }
+    var showHistogram by rememberSaveable { mutableStateOf(state.settings.showHistogram) }
     var histogram by remember { mutableStateOf<FloatArray?>(null) }
 
     val image = state.image
