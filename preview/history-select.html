@@ -35,6 +35,8 @@
   .t12 { background: linear-gradient(166deg, #170f14 0%, #3a1f2a 44%, #7d4454 70%, #dba6ae 100%); }
   .check { position: absolute; z-index: 2; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: #4FD3F7; display: flex; align-items: center; justify-content: center; }
   .fav { position: absolute; z-index: 2; top: 6px; left: 6px; width: 22px; height: 22px; border-radius: 50%; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+  .selrow { display: flex; justify-content: flex-end; padding: 6px 12px; flex: none; }
+  .selall { padding: 8px 10px; font-size: 13px; line-height: 17px; font-weight: 500; color: #4FD3F7; }
 </style>
 </head>
 <body>
@@ -56,6 +58,8 @@
         </span>
       </span>
     </div>
+    <div class="line"></div>
+    <div class="selrow"><span class="selall">すべて選択</span></div>
     <div class="line"></div>
     <div class="grid">
       <div class="day"><b>今日</b><span>6 枚</span></div>

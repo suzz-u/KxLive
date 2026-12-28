@@ -816,6 +816,28 @@ private fun HistoryGrid(
                 }
             }
             KxHairline()
+        } else {
+            val visiblePhotos = visible.orEmpty()
+            val allSelected = visiblePhotos.isNotEmpty() && visiblePhotos.all { it.key in selected }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KxTextButton(
+                    text = if (allSelected) "すべて解除" else "すべて選択",
+                    onClick = {
+                        if (allSelected) {
+                            exitSelection()
+                        } else {
+                            selected = visiblePhotos.map { it.key }.toSet()
+                        }
+                    },
+                    enabled = visiblePhotos.isNotEmpty(),
+                    color = KxAccent,
+                )
+            }
+            KxHairline()
         }
         when {
             photos == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
