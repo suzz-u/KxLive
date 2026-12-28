@@ -122,6 +122,7 @@ import java.io.InputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
@@ -1271,6 +1272,11 @@ private fun HistoryThumb(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val timeText = remember(photo.dateMs) {
+        DateTimeFormatter.ofPattern("HH:mm", Locale.US).format(
+            Instant.ofEpochMilli(photo.dateMs).atZone(ZoneId.systemDefault())
+        )
+    }
     val bitmap by produceState<Bitmap?>(
         initialValue = HistoryStore.cachedThumb(photo.key),
         key1 = photo.key,
@@ -1337,6 +1343,24 @@ private fun HistoryThumb(
                     modifier = Modifier.size(13.dp),
                 )
             }
+        }
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(6.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color(0xB30A0C10))
+                .padding(horizontal = 5.dp, vertical = 2.dp),
+        ) {
+            Text(
+                timeText,
+                color = Color(0xF2F4F6F9),
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.Medium,
+                style = KxNumberStyle,
+                maxLines = 1,
+            )
         }
         if (selected) {
             Box(
