@@ -146,6 +146,8 @@ data class UiState(
     val intervalFinishedCue: Int = 0,
     /** 電池残量が少なくなった警告の合図を出す回数。 */
     val batteryLowCue: Int = 0,
+    /** AF が合焦した合図を出す回数。 */
+    val focusLockedCue: Int = 0,
     val canShootControl: Boolean = false,
     val shootControlBusy: Boolean = false,
     val focusState: FocusState = FocusState.IDLE,

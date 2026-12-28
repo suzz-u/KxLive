@@ -646,6 +646,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         shootControlBusy = false,
                         focusState = next,
                         cameraInfo = info ?: it.cameraInfo,
+                        focusLockedCue = if (next == FocusState.FOCUSED) it.focusLockedCue + 1 else it.focusLockedCue,
                     )
                 }
             } catch (e: CancellationException) {
@@ -1068,6 +1069,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** 電池残量の警告の合図を鳴らし終えたら呼ぶ。 */
     fun consumeBatteryLowCue() {
         _state.update { if (it.batteryLowCue == 0) it else it.copy(batteryLowCue = 0) }
+    }
+
+    /** AF の合焦の合図を鳴らし終えたら呼ぶ。 */
+    fun consumeFocusLockedCue() {
+        _state.update { if (it.focusLockedCue == 0) it else it.copy(focusLockedCue = 0) }
     }
 
     fun stopInterval() {

@@ -244,6 +244,16 @@ fun MonitorScreen(
         vm.consumeBatteryLowCue()
     }
 
+    // AF（半押し）でピントが合ったときの短い合図。
+    LaunchedEffect(state.focusLockedCue) {
+        if (state.focusLockedCue == 0) return@LaunchedEffect
+        if (state.settings.shutterSound) countdownTone.tick()
+        if (state.settings.vibration) {
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        }
+        vm.consumeFocusLockedCue()
+    }
+
     // モニター中はシステムバーを隠して画面いっぱいに使う。
     DisposableEffect(Unit) {
         val activity = view.context.findActivity()
