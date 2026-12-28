@@ -60,6 +60,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var captureStartedAt = 0L
     private var imageSeq = 0L
     private var rememberedCamera: RememberedCamera? = null
+    @Volatile
+    private var batteryLowWarned = false
 
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -272,6 +274,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 camera = tether
                 val info = tether.open()
+                val initialLowBattery = info?.batteryLow == true
+                batteryLowWarned = initialLowBattery
                 launchMonitor(tether)
                 rememberedCamera = RememberedCamera(device.vendorId, device.productId)
                 SettingsStore.saveRememberedCamera(getApplication<Application>(), device.vendorId, device.productId)
@@ -285,7 +289,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         captureCount = 0,
                         burstCount = 0,
                         burstImporting = false,
-                        notice = null,
+                        notice = if (initialLowBattery) BATTERY_LOW_MESSAGE else null,
+                        batteryLowCue = if (initialLowBattery) it.batteryLowCue + 1 else it.batteryLowCue,
                         canEditExposure = tether is ExposureControl,
                         exposureApplying = false,
                         countdown = null,
@@ -342,6 +347,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun disconnect() {
+        batteryLowWarned = false
         cancelTimerJobs()
         _state.update {
             it.copy(
@@ -378,6 +384,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun disconnectDeviceGone(message: String) {
+        batteryLowWarned = false
         cancelTimerJobs()
         _state.update {
             it.copy(
@@ -1026,6 +1033,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { if (it.intervalFinishedCue == 0) it else it.copy(intervalFinishedCue = 0) }
     }
 
+    /** 電池残量が少なくなったら一度だけ警告する。残量が戻ったらまた知らせられるようにする。 */
+    private fun checkBatteryWarning(info: CameraInfo?) {
+        if (info?.batteryLow != true) {
+            batteryLowWarned = false
+            return
+        }
+        if (batteryLowWarned) return
+        batteryLowWarned = true
+        log("カメラの電池残量が少なくなっています")
+        _state.update {
+            it.copy(
+                notice = BATTERY_LOW_MESSAGE,
+                batteryLowCue = it.batteryLowCue + 1,
+            )
+        }
+    }
+
+    /** 電池残量の警告の合図を鳴らし終えたら呼ぶ。 */
+    fun consumeBatteryLowCue() {
+        _state.update { if (it.batteryLowCue == 0) it else it.copy(batteryLowCue = 0) }
+    }
+
     fun stopInterval() {
         val job = intervalJob
         intervalJob = null
@@ -1089,6 +1118,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     if (res.info != null) {
                         _state.update { it.copy(cameraInfo = res.info) }
                     }
+                    checkBatteryWarning(res.info ?: _state.value.cameraInfo)
                     if (res.notice != null) {
                         _state.update { it.copy(notice = res.notice) }
                     }
@@ -1466,5 +1496,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         const val ACTION_USB_PERMISSION = "com.suzzu.kxlive.USB_PERMISSION"
+        private const val BATTERY_LOW_MESSAGE = "カメラの電池残量が少なくなっています。電池を交換してください。"
     }
 }
