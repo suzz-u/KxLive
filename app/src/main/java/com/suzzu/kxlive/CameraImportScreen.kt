@@ -128,6 +128,28 @@ fun CameraImportScreen(vm: MainViewModel, state: UiState, onClose: () -> Unit) {
             )
         }
         KxHairline()
+        if (state.cameraPhotosLoaded && state.cameraPhotos.isNotEmpty()) {
+            val allSelected = state.cameraPhotos.all { it.key in selected }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KxTextButton(
+                    text = if (allSelected) "すべて解除" else "すべて選択",
+                    onClick = {
+                        selected = if (allSelected) {
+                            emptySet()
+                        } else {
+                            state.cameraPhotos.map { it.key }.toSet()
+                        }
+                    },
+                    enabled = !state.cameraImporting && !state.cameraPhotosDeleting,
+                    color = KxAccent,
+                )
+            }
+            KxHairline()
+        }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {

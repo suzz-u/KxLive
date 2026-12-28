@@ -13,6 +13,8 @@
   .title { flex: 1; font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -.2px; margin-left: 2px; }
   .sel { font-size: 12px; line-height: 16px; font-weight: 500; color: #4FD3F7; padding-right: 6px; }
   .line { height: 1px; background: rgba(255,255,255,.06); flex: none; }
+  .selrow { display: flex; justify-content: flex-end; padding: 6px 12px; flex: none; }
+  .selall { padding: 8px 10px; font-size: 13px; line-height: 17px; font-weight: 500; color: #4FD3F7; }
   .grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 12px; align-content: start; overflow: hidden; }
   .thumb { aspect-ratio: 1 / 1; border-radius: 10px; background: #14171D; overflow: hidden; position: relative; border: 1px solid rgba(255,255,255,.08); }
   .thumb.on { border: 2px solid #4FD3F7; }
@@ -42,6 +44,8 @@
       <span class="title">カメラ内の写真</span>
       <span class="sel">2 枚選択</span>
     </div>
+    <div class="line"></div>
+    <div class="selrow"><span class="selall">すべて選択</span></div>
     <div class="line"></div>
     <div class="grid">
       <div class="thumb t1 on">
