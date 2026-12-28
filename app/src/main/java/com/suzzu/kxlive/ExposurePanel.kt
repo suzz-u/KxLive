@@ -251,6 +251,7 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
 
     val action = actionTarget
     if (action != null) {
+        val actionIndex = state.exposurePresets.indexOfFirst { it.id == action.id }
         Dialog(onDismissRequest = { actionTarget = null }) {
             KxDialogSurface {
                 Column(Modifier.padding(vertical = 8.dp)) {
@@ -284,6 +285,19 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                     PresetActionRow("現在の設定で上書き") {
                         actionTarget = null
                         vm.overwriteExposurePreset(action.id)
+                    }
+                    KxHairline()
+                    PresetActionRow("左へ移動", enabled = actionIndex > 0) {
+                        actionTarget = null
+                        vm.moveExposurePreset(action.id, -1)
+                    }
+                    KxHairline()
+                    PresetActionRow(
+                        "右へ移動",
+                        enabled = actionIndex in 0 until state.exposurePresets.lastIndex,
+                    ) {
+                        actionTarget = null
+                        vm.moveExposurePreset(action.id, 1)
                     }
                     KxHairline()
                     PresetActionRow("削除する", color = KxAmber) {
@@ -467,17 +481,18 @@ private fun PresetRow(
 private fun PresetActionRow(
     label: String,
     color: Color = KxText,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Text(
         label,
-        color = color,
+        color = if (enabled) color else KxTextFaint,
         fontSize = 15.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.Medium,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 14.dp),
     )
 }

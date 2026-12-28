@@ -540,6 +540,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         log("露出プリセットの名前を変更しました: ${renamed.displayName}")
     }
 
+    /** プリセットの並び順を左右に動かす (delta: -1 = 左へ、+1 = 右へ)。 */
+    fun moveExposurePreset(id: Long, delta: Int) {
+        val current = _state.value.exposurePresets
+        val from = current.indexOfFirst { it.id == id }
+        if (from < 0) return
+        val to = (from + delta).coerceIn(0, current.lastIndex)
+        if (to == from) return
+        val next = current.toMutableList()
+        val item = next.removeAt(from)
+        next.add(to, item)
+        ExposurePresetStore.save(getApplication(), next)
+        _state.update { it.copy(exposurePresets = next) }
+        log("露出プリセットの並び順を変更しました: ${item.displayName}")
+    }
+
     fun deleteExposurePreset(id: Long) {
         val next = _state.value.exposurePresets.filterNot { it.id == id }
         ExposurePresetStore.save(getApplication(), next)
