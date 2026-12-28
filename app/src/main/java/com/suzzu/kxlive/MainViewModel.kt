@@ -540,6 +540,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         log("露出プリセットの名前を変更しました: ${renamed.displayName}")
     }
 
+    /** プリセットを複製して、元の隣に並べる。 */
+    fun duplicateExposurePreset(id: Long) {
+        val current = _state.value.exposurePresets
+        val from = current.indexOfFirst { it.id == id }
+        if (from < 0) return
+        val target = current[from]
+        var newId = System.currentTimeMillis()
+        while (current.any { it.id == newId }) newId++
+        val copy = target.copy(id = newId, name = target.displayName + "のコピー")
+        val next = current.toMutableList()
+        next.add(from + 1, copy)
+        ExposurePresetStore.save(getApplication(), next)
+        _state.update { it.copy(exposurePresets = next) }
+        log("露出プリセットを複製しました: ${copy.displayName}")
+    }
+
     /** プリセットの並び順を左右に動かす (delta: -1 = 左へ、+1 = 右へ)。 */
     fun moveExposurePreset(id: Long, delta: Int) {
         val current = _state.value.exposurePresets

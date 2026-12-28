@@ -287,6 +287,11 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                         vm.overwriteExposurePreset(action.id)
                     }
                     KxHairline()
+                    PresetActionRow("複製する") {
+                        actionTarget = null
+                        vm.duplicateExposurePreset(action.id)
+                    }
+                    KxHairline()
                     PresetActionRow("左へ移動", enabled = actionIndex > 0) {
                         actionTarget = null
                         vm.moveExposurePreset(action.id, -1)
