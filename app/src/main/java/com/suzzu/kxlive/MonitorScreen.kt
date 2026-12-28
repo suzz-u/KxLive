@@ -61,6 +61,7 @@ import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.CircularProgressIndicator
@@ -602,6 +603,22 @@ fun MonitorScreen(
                             val name = target.savedName ?: "kxlive_photo.jpg"
                             if (!printPhoto(context, name, target.bitmap)) {
                                 Toast.makeText(context, "印刷画面を開けませんでした", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    onShare = {
+                        menuOpen = false
+                        val target = image
+                        if (target != null && !target.isPreview) {
+                            val name = target.savedName ?: "kxlive_photo.jpg"
+                            scope.launch {
+                                val uri = withContext(Dispatchers.IO) {
+                                    ImageStore.writeShareFile(context, name, target.bitmap)
+                                }
+                                val shared = uri != null && ImageStore.launchShareSheet(context, uri)
+                                if (!shared) {
+                                    Toast.makeText(context, "共有シートを開けませんでした", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
                     },
@@ -1321,6 +1338,7 @@ private fun MonitorMenu(
     onOpenExposure: () -> Unit,
     onShowDetails: () -> Unit,
     onPrint: () -> Unit,
+    onShare: () -> Unit,
     onShowHistory: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -1361,6 +1379,12 @@ private fun MonitorMenu(
             label = "印刷する",
             enabled = hasImage,
             onClick = onPrint,
+        )
+        MonitorMenuItem(
+            icon = Icons.Outlined.Share,
+            label = "共有する",
+            enabled = hasImage,
+            onClick = onShare,
         )
         MonitorMenuItem(
             icon = Icons.Outlined.PhotoLibrary,
