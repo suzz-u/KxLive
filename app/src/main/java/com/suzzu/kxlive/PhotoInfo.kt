@@ -216,6 +216,18 @@ object PhotoInfo {
         }
         rows.add(PhotoDetail("焦点距離", focalText ?: "—"))
 
+        val make = text(ExifInterface.TAG_MAKE)
+        val model = text(ExifInterface.TAG_MODEL)
+        val camera = when {
+            make != null && model != null ->
+                if (model.contains(make, ignoreCase = true)) model else "$make $model"
+            make != null -> make
+            model != null -> model
+            else -> null
+        }
+        rows.add(PhotoDetail("カメラ", camera ?: "—"))
+        rows.add(PhotoDetail("レンズ", text("LensModel") ?: "—"))
+
         val pxW = int(ExifInterface.TAG_PIXEL_X_DIMENSION)?.takeIf { it > 0 }
             ?: fallbackWidth.takeIf { it > 0 }
         val pxH = int(ExifInterface.TAG_PIXEL_Y_DIMENSION)?.takeIf { it > 0 }
