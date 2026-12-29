@@ -181,28 +181,38 @@ fun DisplaySettingsScreen(state: UiState, vm: MainViewModel, onClose: () -> Unit
             KxSectionLabel("スライドショー")
             Spacer(Modifier.height(8.dp))
             SettingSurface {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                    Text(
-                        "スライドショーの間隔",
-                        color = KxText,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "撮影履歴の全画面表示で次の写真に進むまでの時間",
-                        color = KxTextDim,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    KxOptionRow(
-                        labels = SLIDESHOW_SECONDS.map { "${it}秒" },
-                        selectedIndex = SLIDESHOW_SECONDS.indexOf(settings.slideshowSeconds),
-                        onSelect = { index ->
-                            vm.updateSettings { it.copy(slideshowSeconds = SLIDESHOW_SECONDS[index]) }
-                        },
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                    Column(Modifier.padding(top = 8.dp)) {
+                        Text(
+                            "スライドショーの間隔",
+                            color = KxText,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "撮影履歴の全画面表示で次の写真に進むまでの時間",
+                            color = KxTextDim,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        KxOptionRow(
+                            labels = SLIDESHOW_SECONDS.map { "${it}秒" },
+                            selectedIndex = SLIDESHOW_SECONDS.indexOf(settings.slideshowSeconds),
+                            onSelect = { index ->
+                                vm.updateSettings { it.copy(slideshowSeconds = SLIDESHOW_SECONDS[index]) }
+                            },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    KxHairline()
+                    ToggleRow(
+                        title = "スライドショーを繰り返す",
+                        desc = "最後の写真まで行ったら最初に戻って続けます",
+                        checked = settings.slideshowRepeat,
+                        onCheckedChange = { v -> vm.updateSettings { it.copy(slideshowRepeat = v) } },
                     )
                 }
             }

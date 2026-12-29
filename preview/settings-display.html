@@ -28,6 +28,8 @@
   .hair { height: 1px; background: rgba(255,255,255,.06); }
   .sw { width: 44px; height: 24px; border-radius: 50px; background: #4FD3F7; position: relative; flex: none; margin-left: 12px; }
   .sw i { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: #04202B; }
+  .sw.off { background: #252A34; }
+  .sw.off i { right: auto; left: 3px; background: #9AA3AF; }
   .chips { display: flex; gap: 8px; margin-top: 10px; }
   .chip { padding: 9px 13px; border-radius: 10px; background: #222730; color: #DEE3EA; font-size: 13px; line-height: 18px; font-weight: 500; }
   .chip.on { background: #4FD3F7; color: #04202B; font-weight: 600; }
@@ -94,6 +96,14 @@
           <span class="chip">2秒</span>
           <span class="chip on">3秒</span>
           <span class="chip">5秒</span>
+        </div>
+        <div class="hair" style="margin-top:12px"></div>
+        <div class="row" style="margin-top:10px">
+          <div class="grow">
+            <div class="t">スライドショーを繰り返す</div>
+            <div class="d">最後の写真まで行ったら最初に戻って続けます</div>
+          </div>
+          <span class="sw off"><i></i></span>
         </div>
       </div>
 

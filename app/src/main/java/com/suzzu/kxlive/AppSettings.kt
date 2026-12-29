@@ -20,6 +20,7 @@ data class AppSettings(
     val autoConnect: Boolean = true,
     val showHistogram: Boolean = false,
     val slideshowSeconds: Int = 3,
+    val slideshowRepeat: Boolean = false,
 )
 
 data class RememberedCamera(val vendorId: Int, val productId: Int)
@@ -35,6 +36,7 @@ object SettingsStore {
     private const val KEY_AUTO_CONNECT = "auto_connect"
     private const val KEY_SHOW_HISTOGRAM = "show_histogram"
     private const val KEY_SLIDESHOW_SECONDS = "slideshow_seconds"
+    private const val KEY_SLIDESHOW_REPEAT = "slideshow_repeat"
     private const val KEY_LAST_VENDOR_ID = "last_vendor_id"
     private const val KEY_LAST_PRODUCT_ID = "last_product_id"
 
@@ -53,6 +55,7 @@ object SettingsStore {
             showHistogram = p.getBoolean(KEY_SHOW_HISTOGRAM, false),
             slideshowSeconds = p.getInt(KEY_SLIDESHOW_SECONDS, 3)
                 .takeIf { it in SLIDESHOW_SECONDS } ?: 3,
+            slideshowRepeat = p.getBoolean(KEY_SLIDESHOW_REPEAT, false),
         )
     }
 
@@ -67,6 +70,7 @@ object SettingsStore {
             .putBoolean(KEY_AUTO_CONNECT, settings.autoConnect)
             .putBoolean(KEY_SHOW_HISTOGRAM, settings.showHistogram)
             .putInt(KEY_SLIDESHOW_SECONDS, settings.slideshowSeconds)
+            .putBoolean(KEY_SLIDESHOW_REPEAT, settings.slideshowRepeat)
             .apply()
     }
 
