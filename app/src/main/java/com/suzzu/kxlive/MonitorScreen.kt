@@ -64,6 +64,8 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -634,6 +636,11 @@ fun MonitorScreen(
                     onToggleHistogram = {
                         menuOpen = false
                         showHistogram = !showHistogram
+                    },
+                    shutterSoundOn = state.settings.shutterSound,
+                    onToggleShutterSound = {
+                        menuOpen = false
+                        vm.updateSettings { it.copy(shutterSound = !it.shutterSound) }
                     },
                     onShowLogs = { menuOpen = false; onShowLogs() },
                     onUpdate = {
@@ -1344,6 +1351,8 @@ private fun MonitorMenu(
     onOpenSettings: () -> Unit,
     onToggleGrid: () -> Unit,
     onToggleHistogram: () -> Unit,
+    shutterSoundOn: Boolean,
+    onToggleShutterSound: () -> Unit,
     onShowLogs: () -> Unit,
     onUpdate: () -> Unit,
     onDisconnect: () -> Unit,
@@ -1408,6 +1417,11 @@ private fun MonitorMenu(
             icon = Icons.Outlined.BarChart,
             label = if (histogramOn) "ヒストグラムを隠す" else "ヒストグラムを表示",
             onClick = onToggleHistogram,
+        )
+        MonitorMenuItem(
+            icon = if (shutterSoundOn) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
+            label = if (shutterSoundOn) "シャッター音をオフにする" else "シャッター音をオンにする",
+            onClick = onToggleShutterSound,
         )
         MonitorMenuItem(Icons.Outlined.Description, "ログを表示", onClick = onShowLogs)
         MonitorMenuItem(Icons.Outlined.Settings, "表示設定", onClick = onOpenSettings)
