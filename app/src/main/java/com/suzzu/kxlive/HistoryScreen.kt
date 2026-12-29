@@ -477,6 +477,14 @@ fun HistoryScreen(onClose: () -> Unit) {
                     FavoriteStore.save(context, next)
                 }
             },
+            onRemoveFavorites = { removed ->
+                val names = removed.map { it.name }.toSet()
+                val next = favorites - names
+                if (next != favorites) {
+                    favorites = next
+                    FavoriteStore.save(context, next)
+                }
+            },
             onClose = onClose,
             onReload = { reloadToken++ },
         )
@@ -594,6 +602,7 @@ private fun HistoryGrid(
     onOpen: (HistoryPhoto) -> Unit,
     onPhotosDeleted: (List<HistoryPhoto>) -> Unit,
     onAddFavorites: (List<HistoryPhoto>) -> Unit,
+    onRemoveFavorites: (List<HistoryPhoto>) -> Unit,
     onClose: () -> Unit,
     onReload: () -> Unit,
 ) {
@@ -679,6 +688,15 @@ private fun HistoryGrid(
                     iconSize = 18.dp,
                     tint = if (selected.isNotEmpty()) KxText else KxTextFaint,
                     background = Color(0x12FFFFFF),
+                )
+                Spacer(Modifier.width(4.dp))
+                FavoriteRemoveIconButton(
+                    enabled = selected.isNotEmpty(),
+                    onClick = {
+                        val chosen = visible.orEmpty().filter { it.key in selected && it.name in favorites }
+                        if (chosen.isNotEmpty()) onRemoveFavorites(chosen)
+                        exitSelection()
+                    },
                 )
                 Spacer(Modifier.width(4.dp))
                 KxIconButton(
@@ -987,6 +1005,46 @@ private fun HistoryDayList(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FavoriteRemoveIconButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val tint = if (enabled) KxText else KxTextFaint
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(Color(0x12FFFFFF))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "選択した写真をお気に入りから外す" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Outlined.Star,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(18.dp),
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(6.dp)
+                .size(12.dp)
+                .clip(CircleShape)
+                .background(Color(0xE60A0C10)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .width(6.dp)
+                    .height(1.5.dp)
+                    .background(tint),
+            )
         }
     }
 }
