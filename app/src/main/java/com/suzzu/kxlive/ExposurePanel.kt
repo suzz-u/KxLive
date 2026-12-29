@@ -226,6 +226,24 @@ fun ExposureSettingsDialog(state: UiState, vm: MainViewModel, onDismiss: () -> U
                                     vm.setWhiteBalanceAdjustment(info.whiteBalanceAdjustMg, index)
                                 },
                             )
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "色味をまとめて無調整に戻す",
+                                    color = KxTextFaint,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                KxTextButton(
+                                    text = "リセット",
+                                    onClick = { vm.setWhiteBalanceAdjustment(7, 7) },
+                                    enabled = !busy,
+                                    color = KxAccent,
+                                )
+                            }
                         }
                     }
                     KxHairline(Modifier.padding(top = 16.dp))
