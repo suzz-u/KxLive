@@ -1456,6 +1456,7 @@ private fun HistoryViewer(
     val slideshowSettings = remember { SettingsStore.load(context) }
     val slideshowSeconds = slideshowSettings.slideshowSeconds
     val slideshowRepeat = slideshowSettings.slideshowRepeat
+    val slideshowShuffle = slideshowSettings.slideshowShuffle
     var playing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -1472,11 +1473,23 @@ private fun HistoryViewer(
         offset = Offset.Zero
     }
 
-    // スライドショー: 表示設定で選んだ間隔ごとに次の写真へ（繰り返す設定なら最初に戻る）
-    LaunchedEffect(playing, pagerState.currentPage, slideshowSeconds, slideshowRepeat) {
+    // スライドショー: 表示設定で選んだ間隔ごとに次の写真へ（シャッフル / 繰り返しに対応）
+    LaunchedEffect(playing, pagerState.currentPage, slideshowSeconds, slideshowRepeat, slideshowShuffle) {
         if (!playing) return@LaunchedEffect
         delay(slideshowSeconds * 1000L)
-        if (pagerState.currentPage < photos.lastIndex) {
+        val last = photos.lastIndex
+        if (last <= 0) return@LaunchedEffect
+        if (slideshowShuffle) {
+            val current = pagerState.currentPage.coerceIn(0, last)
+            val next = if (last == 1) {
+                1 - current
+            } else {
+                var pick = current
+                while (pick == current) pick = (0..last).random()
+                pick
+            }
+            pagerState.scrollToPage(next)
+        } else if (pagerState.currentPage < last) {
             pagerState.animateScrollToPage(pagerState.currentPage + 1)
         } else if (slideshowRepeat) {
             pagerState.scrollToPage(0)

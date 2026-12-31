@@ -214,6 +214,13 @@ fun DisplaySettingsScreen(state: UiState, vm: MainViewModel, onClose: () -> Unit
                         checked = settings.slideshowRepeat,
                         onCheckedChange = { v -> vm.updateSettings { it.copy(slideshowRepeat = v) } },
                     )
+                    KxHairline()
+                    ToggleRow(
+                        title = "シャッフルで再生する",
+                        desc = "ランダムな順に次の写真へ進みます",
+                        checked = settings.slideshowShuffle,
+                        onCheckedChange = { v -> vm.updateSettings { it.copy(slideshowShuffle = v) } },
+                    )
                 }
             }
 

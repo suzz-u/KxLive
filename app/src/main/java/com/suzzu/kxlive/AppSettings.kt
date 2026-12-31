@@ -21,6 +21,7 @@ data class AppSettings(
     val showHistogram: Boolean = false,
     val slideshowSeconds: Int = 3,
     val slideshowRepeat: Boolean = false,
+    val slideshowShuffle: Boolean = false,
 )
 
 data class RememberedCamera(val vendorId: Int, val productId: Int)
@@ -37,6 +38,7 @@ object SettingsStore {
     private const val KEY_SHOW_HISTOGRAM = "show_histogram"
     private const val KEY_SLIDESHOW_SECONDS = "slideshow_seconds"
     private const val KEY_SLIDESHOW_REPEAT = "slideshow_repeat"
+    private const val KEY_SLIDESHOW_SHUFFLE = "slideshow_shuffle"
     private const val KEY_LAST_VENDOR_ID = "last_vendor_id"
     private const val KEY_LAST_PRODUCT_ID = "last_product_id"
 
@@ -56,6 +58,7 @@ object SettingsStore {
             slideshowSeconds = p.getInt(KEY_SLIDESHOW_SECONDS, 3)
                 .takeIf { it in SLIDESHOW_SECONDS } ?: 3,
             slideshowRepeat = p.getBoolean(KEY_SLIDESHOW_REPEAT, false),
+            slideshowShuffle = p.getBoolean(KEY_SLIDESHOW_SHUFFLE, false),
         )
     }
 
@@ -71,6 +74,7 @@ object SettingsStore {
             .putBoolean(KEY_SHOW_HISTOGRAM, settings.showHistogram)
             .putInt(KEY_SLIDESHOW_SECONDS, settings.slideshowSeconds)
             .putBoolean(KEY_SLIDESHOW_REPEAT, settings.slideshowRepeat)
+            .putBoolean(KEY_SLIDESHOW_SHUFFLE, settings.slideshowShuffle)
             .apply()
     }
 
