@@ -587,7 +587,7 @@ fun MonitorScreen(
                 MonitorMenu(
                     state = state,
                     hasImage = image != null && !image.isPreview,
-                    gridOn = state.settings.gridMode != GridMode.NONE,
+                    gridMode = state.settings.gridMode,
                     histogramOn = showHistogram,
                     onOpenTimer = { menuOpen = false; showTimerDialog = true },
                     onOpenExposure = {
@@ -627,10 +627,15 @@ fun MonitorScreen(
                     onShowHistory = { menuOpen = false; onShowHistory() },
                     onOpenImport = { menuOpen = false; onShowImport() },
                     onOpenSettings = { menuOpen = false; onShowSettings() },
-                    onToggleGrid = {
+                    onCycleGrid = {
                         menuOpen = false
                         vm.updateSettings { s ->
-                            s.copy(gridMode = if (s.gridMode == GridMode.NONE) GridMode.THIRDS else GridMode.NONE)
+                            val next = when (s.gridMode) {
+                                GridMode.NONE -> GridMode.THIRDS
+                                GridMode.THIRDS -> GridMode.GOLDEN
+                                GridMode.GOLDEN -> GridMode.NONE
+                            }
+                            s.copy(gridMode = next)
                         }
                     },
                     onToggleHistogram = {
@@ -1339,7 +1344,7 @@ private fun LuminanceHistogram(bins: FloatArray, modifier: Modifier = Modifier) 
 private fun MonitorMenu(
     state: UiState,
     hasImage: Boolean,
-    gridOn: Boolean,
+    gridMode: GridMode,
     histogramOn: Boolean,
     onOpenTimer: () -> Unit,
     onOpenExposure: () -> Unit,
@@ -1349,7 +1354,7 @@ private fun MonitorMenu(
     onShowHistory: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenSettings: () -> Unit,
-    onToggleGrid: () -> Unit,
+    onCycleGrid: () -> Unit,
     onToggleHistogram: () -> Unit,
     shutterSoundOn: Boolean,
     onToggleShutterSound: () -> Unit,
@@ -1409,9 +1414,9 @@ private fun MonitorMenu(
         }
         MonitorMenuDivider()
         MonitorMenuItem(
-            icon = if (gridOn) Icons.Outlined.GridOff else Icons.Outlined.GridOn,
-            label = if (gridOn) "グリッドを隠す" else "グリッドを表示",
-            onClick = onToggleGrid,
+            icon = if (gridMode == GridMode.NONE) Icons.Outlined.GridOff else Icons.Outlined.GridOn,
+            label = "グリッド: ${gridMode.label}",
+            onClick = onCycleGrid,
         )
         MonitorMenuItem(
             icon = Icons.Outlined.BarChart,
