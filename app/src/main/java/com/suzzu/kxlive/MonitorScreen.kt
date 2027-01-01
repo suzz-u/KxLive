@@ -64,6 +64,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
@@ -646,6 +647,11 @@ fun MonitorScreen(
                     onToggleShutterSound = {
                         menuOpen = false
                         vm.updateSettings { it.copy(shutterSound = !it.shutterSound) }
+                    },
+                    vibrationOn = state.settings.vibration,
+                    onToggleVibration = {
+                        menuOpen = false
+                        vm.updateSettings { it.copy(vibration = !it.vibration) }
                     },
                     onShowLogs = { menuOpen = false; onShowLogs() },
                     onUpdate = {
@@ -1358,6 +1364,8 @@ private fun MonitorMenu(
     onToggleHistogram: () -> Unit,
     shutterSoundOn: Boolean,
     onToggleShutterSound: () -> Unit,
+    vibrationOn: Boolean,
+    onToggleVibration: () -> Unit,
     onShowLogs: () -> Unit,
     onUpdate: () -> Unit,
     onDisconnect: () -> Unit,
@@ -1427,6 +1435,11 @@ private fun MonitorMenu(
             icon = if (shutterSoundOn) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
             label = if (shutterSoundOn) "シャッター音をオフにする" else "シャッター音をオンにする",
             onClick = onToggleShutterSound,
+        )
+        MonitorMenuItem(
+            icon = Icons.Outlined.Vibration,
+            label = if (vibrationOn) "バイブをオフにする" else "バイブをオンにする",
+            onClick = onToggleVibration,
         )
         MonitorMenuItem(Icons.Outlined.Description, "ログを表示", onClick = onShowLogs)
         MonitorMenuItem(Icons.Outlined.Settings, "表示設定", onClick = onOpenSettings)
